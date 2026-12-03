@@ -352,7 +352,7 @@ query {
                 Where-Object { $_.viewerIsAdmin -eq $true }
         )
     } else {
-        Write-Warning "  Enterprise Admin scope was not detectable. The current login is retained; grant read:enterprise separately to enable automatic Enterprise discovery."
+        Write-Host "  [INFO] Enterprise Admin scope was not detectable. Continuing with Organization/Repository role detection; grant read:enterprise separately to enable Enterprise discovery." -ForegroundColor Yellow
     }
 
     if ([string]::IsNullOrWhiteSpace($Enterprise) -and -not [string]::IsNullOrWhiteSpace($env:GITHUB_ENTERPRISE_SLUG)) {
@@ -416,8 +416,11 @@ query {
         } else {
             throw "No Enterprise, Organization, or organization-owned Repository admin scope was detected."
         }
-    } elseif ($organizationCandidates -notcontains $Owner) {
-        throw "Organization '$Owner' is not within the detected admin scope for '$activeAccount'."
+    } elseif (
+        $organizationCandidates -notcontains $Owner -and
+        -not @($adminRepositories | Where-Object { $_.owner.login -eq $Owner })
+    ) {
+        throw "Owner '$Owner' is not within the detected Organization or Repository admin scope for '$activeAccount'."
     }
 
     if ($null -ne $enterpriseOrgNames -and $enterpriseOrgNames -notcontains $Owner) {
@@ -434,8 +437,19 @@ query {
                 Where-Object { $_.owner.login -eq $Owner }
         )
         if ($repositoryCandidates.Count -eq 0) {
-            $reposResp = Invoke-RestMethod -Method Get -Uri "https://api.github.com/orgs/$Owner/repos?type=all&sort=updated&per_page=100" -Headers $headers -TimeoutSec 30
-            $repositoryCandidates = @($reposResp)
+            try {
+                $ownerMetadata = Invoke-RestMethod -Method Get -Uri "https://api.github.com/users/$Owner" -Headers $headers -TimeoutSec 15
+                $repoListUri = if ($ownerMetadata.type -eq 'Organization') {
+                    "https://api.github.com/orgs/$Owner/repos?type=all&sort=updated&per_page=100"
+                } else {
+                    "https://api.github.com/users/$Owner/repos?type=all&sort=updated&per_page=100"
+                }
+                $reposResp = Invoke-RestMethod -Method Get -Uri $repoListUri -Headers $headers -TimeoutSec 30
+                $repositoryCandidates = @($reposResp)
+            } catch {
+                Write-Host "  [INFO] Repository choices could not be enumerated for '$Owner'. Repository assessment will be skipped unless -Repo is supplied." -ForegroundColor Yellow
+                $repositoryCandidates = @()
+            }
         }
 
         if ([string]::IsNullOrWhiteSpace($Repo) -and $isInteractiveSession) {
@@ -454,15 +468,17 @@ query {
             }
         } elseif ([string]::IsNullOrWhiteSpace($Repo)) {
             $Repo = ''
-        } elseif (@($repositoryCandidates | ForEach-Object { $_.name }) -notcontains $Repo) {
-            throw "Repository '$Owner/$Repo' is not within the detected scope."
         }
     } else {
         $Repo = ''
     }
 
     if (-not [string]::IsNullOrWhiteSpace($Repo)) {
-        $repoValidation = Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/$Owner/$Repo" -Headers $headers -TimeoutSec 15
+        try {
+            $repoValidation = Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/$Owner/$Repo" -Headers $headers -TimeoutSec 15
+        } catch {
+            throw "Repository '$Owner/$Repo' could not be read with the current login. Select another repository or press 0 to skip Stage 4."
+        }
         if ($repoValidation.owner.login -ne $Owner) {
             throw "Repository scope validation failed for '$Owner/$Repo'."
         }
@@ -483,7 +499,8 @@ query {
     Write-Host "  [OK] Highest detected admin role : $detectedRole" -ForegroundColor Green
     Write-Host "  [OK] Customer Enterprise        : $(if ($Enterprise) { $Enterprise } else { 'Not detected (Enterprise controls will be NOT_ASSESSED)' })" -ForegroundColor Green
     Write-Host "  [OK] Customer Organization      : $Owner" -ForegroundColor Green
-    Write-Host "  [OK] Customer Repository        : $(if ($Repo) { \"$Owner/$Repo\" } else { 'Skipped by user' })" -ForegroundColor Green
+    $selectedRepositoryDisplay = if ($Repo) { "$Owner/$Repo" } else { 'Skipped by user' }
+    Write-Host "  [OK] Customer Repository        : $selectedRepositoryDisplay" -ForegroundColor Green
 } else {
     if ([string]::IsNullOrWhiteSpace($Enterprise)) { $Enterprise = 'offline-enterprise' }
     if ([string]::IsNullOrWhiteSpace($Owner)) { $Owner = 'offline-organization' }
