@@ -68,6 +68,16 @@ Binds directly to your authenticated `gh` CLI token for `gitpavleenbali` (or any
 3. **One-Click Issue Form (`.github/ISSUE_TEMPLATE/cloud-agent-governance-scan.yml`):** Open **Issues → New Issue → "Cloud Agent: Well-Architected Org & Repo Governance Assessment"** and assign `@copilot`.
 4. **Scheduled / On-Demand Workflow (`.github/workflows/cloud-agent-governance-assessment.yml`):** Runs `governance waf-assess` in GitHub Actions and publishes the full Markdown verdict & remediation table directly into the **GitHub Actions Job Summary**.
 
+### Way 3: GitHub Agentic Workflows (`gh-aw`) vs Copilot Cloud Agent vs Azure SRE Agent (3rd-Party MCP Connectivity)
+See [`docs/agentic-workflows-and-cloud-agents.md`](docs/agentic-workflows-and-cloud-agents.md) for the complete architecture guide:
+
+| Capability | 1. GitHub Agentic Workflows (`gh-aw` + `APM`) | 2. Copilot Cloud Agent (`@copilot` / Custom Agents) | 3. Azure SRE Agent (Microsoft Azure) |
+|---|---|---|---|
+| **Best Use Case for Platform Admins** | **Scheduled / event-driven ops:** Security scanning & GHAS triage, daily estate health checks, CI/ARC failure diagnosis | **Issue-assigned or interactive engineering:** Fixing CVEs, refactoring Terraform/Bicep, opening Draft PRs | **Live Azure & AKS incident response:** Correlating App Insights/Monitor alerts with GitHub commits & proposing mitigations |
+| **Files in This Repo** | • [`.github/agentic-workflows/security-scanning-triage.agentic.md`](.github/agentic-workflows/security-scanning-triage.agentic.md)<br>• [`.github/agentic-workflows/estate-health-governance-check.agentic.md`](.github/agentic-workflows/estate-health-governance-check.agentic.md)<br>• [`.github/agentic-workflows/incident-and-ci-triage.agentic.md`](.github/agentic-workflows/incident-and-ci-triage.agentic.md)<br>• [`.github/workflows/agentic-platform-ops.yml`](.github/workflows/agentic-platform-ops.yml) (5-job compiled pipeline) | • [`.github/agents/governance-assessment-agent.md`](.github/agents/governance-assessment-agent.md)<br>• [`.github/workflows/copilot-setup-steps.yml`](.github/workflows/copilot-setup-steps.yml)<br>• [`.github/ISSUE_TEMPLATE/cloud-agent-governance-scan.yml`](.github/ISSUE_TEMPLATE/cloud-agent-governance-scan.yml) | • [`config/agents.yaml`](config/agents.yaml) (`azure_sre_agent`)<br>• [`scripts/arc-aks/azure-monitor-kql-queries.kql`](scripts/arc-aks/azure-monitor-kql-queries.kql) (`gen_ai.agent.id`, `TraceId`) |
+| **Security & Capability Separation** | **5-Job Pipeline:** `activation` (read) &rarr; `agent` (read-only inside **AWF Docker firewall**, **zero write tokens**) &rarr; `detection` (read gate) &rarr; `safe_outputs` (scoped write) &rarr; `conclusion` + **APM** SHA-pinned skills | Isolated `copilot/*` branch, Draft PR, human approval before CI runs, `CODEOWNERS`, org-enforced Agent Firewall, automatic commit signing | **Reader Mode** or **Review Mode** (human SRE Admin approves mitigations/PRs before execution) + Agent Hooks |
+| **How It Connects to 3rd-Party Systems** | Allowlisted **MCP servers** in workflow frontmatter + AWF egress allowlist + ephemeral `copilot-requests: write` | **Azure API Center v0.1 MCP Registry** (`allowedMcpServers` in `managed-settings.json`) + `copilot` environment secrets + **ARC on Private AKS** for internal VNet tools | **BYO GitHub App** (*Code Access, GitHub Connector, GitHub MCP*) + Azure Monitor/ADX + ServiceNow/PagerDuty + Datadog/Splunk/Dynatrace MCP connectors |
+
 ---
 
 ## Deep-Dive: How Every Governance Layer Works in This Repository
@@ -243,3 +253,4 @@ az bicep build-params --file bicep/azure-arc-aks/main.bicepparam
 | [`docs/deployment-guide.md`](docs/deployment-guide.md) | Greenfield and brownfield adoption playbooks |
 | [`docs/troubleshooting.md`](docs/troubleshooting.md) | Admin diagnostic steps for Copilot proxy/TLS, Cloud Agent, ARC runners, and REST APIs |
 | [`docs/limitations.md`](docs/limitations.md) | Transparent matrix of manual-only settings, public preview feature flags, and platform caveats |
+| [`docs/agentic-workflows-and-cloud-agents.md`](docs/agentic-workflows-and-cloud-agents.md) | Deep-dive comparison of **GitHub Agentic Workflows (`gh-aw`)**, **Copilot Cloud Agent**, and **Azure SRE Agent** + 3rd-party MCP connectivity |
