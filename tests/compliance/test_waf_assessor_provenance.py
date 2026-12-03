@@ -216,7 +216,45 @@ steps:
             if endpoint.endswith("/settings/billing/ai_credit/usage"):
                 return {"total": 1}
             if endpoint.endswith("/audit-log/streams"):
+                return [{"id": 1, "enabled": True}]
+            if endpoint.endswith("/settings/billing/budgets"):
+                return {"budgets": [{"id": "b1", "budget_product_sku": "ai_credits"}]}
+            if endpoint.endswith("/interaction-limits"):
+                return {}
+            if endpoint.endswith("/codespaces"):
+                return {"total_count": 0, "codespaces": []}
+            if endpoint.endswith("/code-scanning/ai-scan"):
+                return {"pr_scan": "enabled", "repository_scan": "disabled"}
+            if endpoint.endswith("/copilot/content_exclusion"):
+                return {"governance": ["/.env"]}
+            if endpoint.endswith("/organization-roles"):
+                return {"total_count": 1, "roles": []}
+            if endpoint.endswith("/custom-repository-roles"):
+                return {"total_count": 1, "custom_roles": []}
+            if endpoint.endswith("/collaborators?affiliation=direct&per_page=100"):
                 return []
+            if endpoint.endswith("/teams?per_page=100"):
+                return [{"slug": "platform"}]
+            if endpoint.endswith("/copilot/cloud-agent/configuration"):
+                return {
+                    "is_firewall_enabled": True,
+                    "require_actions_workflow_approval": True,
+                    "enabled_tools": {"codeql": True, "copilot_code_review": True},
+                }
+            if endpoint.endswith("/pages"):
+                return {}
+            if endpoint.endswith("/properties/values"):
+                return [{"property_name": "repository_tier", "value": "tier-1"}]
+            if endpoint.endswith("/code-scanning/default-setup"):
+                return {"state": "configured", "languages": ["python"]}
+            if endpoint.endswith("/code-quality/setup"):
+                return {"state": "configured", "languages": ["python"], "schedule": "weekly"}
+            if endpoint.endswith("/keys"):
+                return []
+            if endpoint.endswith("/actions/secrets"):
+                return {"total_count": 0, "secrets": []}
+            if endpoint.endswith("/actions/variables"):
+                return {"total_count": 0, "variables": []}
             return {}
 
         def get_paginated(self, endpoint: str):

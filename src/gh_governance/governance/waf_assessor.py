@@ -62,6 +62,7 @@ class WafCheckResult:
             live_api_ids = {
                 *(f"REPO-WAF-{index:02d}" for index in range(1, 16)),
                 "REPO-WAF-19",
+                *(f"REPO-WAF-{index:02d}" for index in range(24, 32)),
                 "ORG-WAF-01",
                 "ORG-WAF-02",
                 "ORG-WAF-03",
@@ -70,6 +71,7 @@ class WafCheckResult:
                 "ORG-WAF-06",
                 "ORG-WAF-07",
                 "ORG-WAF-08",
+                *(f"ORG-WAF-{index:02d}" for index in range(10, 16)),
             }
             repository_ids = {
                 "REPO-WAF-16",
@@ -213,18 +215,30 @@ class LiveWellArchitectedAssessor:
         lower = raw_error.lower()
         if "upgrade to github pro" in lower or "make this repository public" in lower:
             return "Requires GitHub Pro, Team, or Enterprise Cloud for private repositories."
-        if "admin:org" in lower or "must be an org admin" in lower or "actions policies fine-grained" in lower:
+        if "code quality is not available" in lower:
+            return "GitHub Code Quality (Preview) is not enabled or available for this repository."
+        if "feature not available" in lower:
+            return "Feature requires GitHub Enterprise Cloud or is not enabled on this organization plan."
+        if "admin:org" in lower or "must be an org admin" in lower or "actions policies fine-grained" in lower or "must have admin rights" in lower:
             return "Requires 'admin:org' OAuth scope (run: gh auth refresh -h github.com -s admin:org)."
+        if "/copilot/content_exclusion" in endpoint and ("(404)" in raw_error or "(403)" in raw_error):
+            return "Requires Copilot Business/Enterprise and 'copilot' or 'read:org' scope."
         if "/copilot/" in endpoint and "(404)" in raw_error:
             return "GitHub Copilot Business/Enterprise is not enabled on this organization or requires admin/billing scope."
         if endpoint.endswith("/rulesets") and "(404)" in raw_error:
             return "Organization rulesets require GitHub Team/Enterprise Cloud and 'admin:org' scope."
+        if endpoint.endswith("/pages") and "(404)" in raw_error:
+            return "GitHub Pages is not enabled on this repository."
+        if endpoint.endswith("/properties/values") and "(404)" in raw_error:
+            return "Custom properties require a GitHub Organization repository."
+        if endpoint.endswith("/protection") and "(404)" in raw_error:
+            return "Classic branch protection is not configured on the default branch."
         if "/enterprises/" in endpoint and ("(403)" in raw_error or "(404)" in raw_error):
             return "Requires GitHub Enterprise Cloud admin permissions and 'read:enterprise' scope."
         return raw_error
 
     def collect_enterprise_snapshot(self, enterprise: str) -> Dict[str, Any]:
-        """Collect Stage 1 read-only Enterprise settings & AI-control evidence."""
+        """Collect Stage 1 read-only Enterprise settings & AI-control evidence (REST API 2026-03-10)."""
         if not enterprise:
             return {}
         return {
@@ -245,6 +259,9 @@ class LiveWellArchitectedAssessor:
             "code_security_configurations": self._safe_get(
                 f"/enterprises/{enterprise}/code-security/configurations", []
             ),
+            "billing_budgets": self._safe_get(
+                f"/enterprises/{enterprise}/settings/billing/budgets", {}
+            ),
             "billing_usage": self._safe_get(
                 f"/enterprises/{enterprise}/settings/billing/usage/summary", {}
             ),
@@ -254,38 +271,52 @@ class LiveWellArchitectedAssessor:
         }
 
     def collect_organization_snapshot(self, owner: str) -> Dict[str, Any]:
-        """Collect Stage 2 read-only Organization settings evidence."""
+        """Collect Stage 2 read-only Organization settings evidence (REST API 2026-03-10)."""
         user_or_org = self._safe_get(f"/users/{owner}") or {}
         owner_type = user_or_org.get("type", "User")
-        org_data = self._safe_get(f"/orgs/{owner}") if owner_type == "Organization" else None
-        org_rulesets = self._safe_get(f"/orgs/{owner}/rulesets", []) if owner_type == "Organization" else []
-        org_props = self._safe_get(f"/orgs/{owner}/properties/schema", []) if owner_type == "Organization" else []
-        org_copilot = self._safe_get(f"/orgs/{owner}/copilot/billing", {}) if owner_type == "Organization" else {}
+        is_org = owner_type == "Organization"
+        org_data = self._safe_get(f"/orgs/{owner}") if is_org else None
+        org_rulesets = self._safe_get(f"/orgs/{owner}/rulesets", []) if is_org else []
+        org_props = self._safe_get(f"/orgs/{owner}/properties/schema", []) if is_org else []
+        org_copilot = self._safe_get(f"/orgs/{owner}/copilot/billing", {}) if is_org else {}
         org_model_policies = (
-            self._safe_get(f"/orgs/{owner}/copilot/model-policies", {}) if owner_type == "Organization" else {}
+            self._safe_get(f"/orgs/{owner}/copilot/model-policies", {}) if is_org else {}
         )
         org_coding_agent = (
-            self._safe_get(f"/orgs/{owner}/copilot/coding-agent/permissions", {})
-            if owner_type == "Organization"
-            else {}
+            self._safe_get(f"/orgs/{owner}/copilot/coding-agent/permissions", {}) if is_org else {}
+        )
+        org_content_exclusion = (
+            self._safe_get(f"/orgs/{owner}/copilot/content_exclusion", {}) if is_org else {}
         )
         org_actions_permissions = (
-            self._safe_get(f"/orgs/{owner}/actions/permissions", {}) if owner_type == "Organization" else {}
+            self._safe_get(f"/orgs/{owner}/actions/permissions", {}) if is_org else {}
         )
         org_workflow_permissions = (
-            self._safe_get(f"/orgs/{owner}/actions/permissions/workflow", {})
-            if owner_type == "Organization"
-            else {}
+            self._safe_get(f"/orgs/{owner}/actions/permissions/workflow", {}) if is_org else {}
         )
         org_code_security = (
-            self._safe_get(f"/orgs/{owner}/code-security/configurations", [])
-            if owner_type == "Organization"
-            else []
+            self._safe_get(f"/orgs/{owner}/code-security/configurations", []) if is_org else []
+        )
+        org_ai_scan = (
+            self._safe_get(f"/orgs/{owner}/code-scanning/ai-scan", {}) if is_org else {}
+        )
+        org_roles = (
+            self._safe_get(f"/orgs/{owner}/organization-roles", {}) if is_org else {}
+        )
+        org_custom_repo_roles = (
+            self._safe_get(f"/orgs/{owner}/custom-repository-roles", {}) if is_org else {}
+        )
+        org_budgets = (
+            self._safe_get(f"/organizations/{owner}/settings/billing/budgets", {}) if is_org else {}
+        )
+        org_interaction_limits = (
+            self._safe_get(f"/orgs/{owner}/interaction-limits", {}) if is_org else {}
+        )
+        org_codespaces = (
+            self._safe_get(f"/orgs/{owner}/codespaces", {}) if is_org else {}
         )
         org_admins = (
-            self._safe_get_paginated(f"/orgs/{owner}/members?role=admin", [])
-            if owner_type == "Organization"
-            else []
+            self._safe_get_paginated(f"/orgs/{owner}/members?role=admin", []) if is_org else []
         )
         return {
             "owner_type": owner_type,
@@ -295,6 +326,9 @@ class LiveWellArchitectedAssessor:
             "org_copilot": org_copilot if isinstance(org_copilot, dict) else {},
             "org_model_policies": org_model_policies if isinstance(org_model_policies, dict) else {},
             "org_coding_agent": org_coding_agent if isinstance(org_coding_agent, dict) else {},
+            "org_content_exclusion": (
+                org_content_exclusion if isinstance(org_content_exclusion, dict) else {}
+            ),
             "org_actions_permissions": (
                 org_actions_permissions if isinstance(org_actions_permissions, dict) else {}
             ),
@@ -302,21 +336,42 @@ class LiveWellArchitectedAssessor:
                 org_workflow_permissions if isinstance(org_workflow_permissions, dict) else {}
             ),
             "org_code_security": org_code_security if isinstance(org_code_security, list) else [],
+            "org_ai_scan": org_ai_scan if isinstance(org_ai_scan, dict) else {},
+            "org_roles": org_roles if isinstance(org_roles, dict) else {},
+            "org_custom_repo_roles": (
+                org_custom_repo_roles if isinstance(org_custom_repo_roles, dict) else {}
+            ),
+            "org_budgets": org_budgets if isinstance(org_budgets, dict) else {},
+            "org_interaction_limits": (
+                org_interaction_limits if isinstance(org_interaction_limits, dict) else {}
+            ),
+            "org_codespaces": org_codespaces if isinstance(org_codespaces, dict) else {},
             "org_admins": org_admins if isinstance(org_admins, list) else [],
             "org_gh_priv_paths": [],
         }
 
     def collect_repository_snapshot(self, owner: str, repo: str) -> Dict[str, Any]:
-        """Collect Stage 3 read-only Repository settings evidence (no source code or Git trees)."""
+        """Collect Stage 3 read-only Repository settings evidence (REST API 2026-03-10; no source code)."""
         if not repo:
             return {
                 "repo_meta": {},
                 "rulesets": [],
+                "branch_protection": {},
                 "actions_permissions": {},
                 "workflow_permissions": {},
                 "environments": [],
                 "repo_hooks": [],
                 "repo_runners": [],
+                "repo_collaborators": [],
+                "repo_teams": [],
+                "repo_copilot_cloud_agent": {},
+                "repo_pages": {},
+                "repo_custom_properties": [],
+                "repo_code_scanning": {},
+                "repo_code_quality": {},
+                "repo_deploy_keys": [],
+                "repo_actions_secrets": {},
+                "repo_actions_variables": {},
                 "remote_paths": [],
                 "workflow_files": [],
             }
@@ -328,7 +383,11 @@ class LiveWellArchitectedAssessor:
                 "The tool will not substitute the offline reference snapshot for a requested live run."
             )
 
+        default_branch = repo_data.get("default_branch", "main")
         rulesets = self._safe_get(f"/repos/{owner}/{repo}/rulesets", [])
+        branch_protection = self._safe_get(
+            f"/repos/{owner}/{repo}/branches/{default_branch}/protection", {}
+        )
         actions_perm = self._safe_get(f"/repos/{owner}/{repo}/actions/permissions", {})
         workflow_perm = self._safe_get(
             f"/repos/{owner}/{repo}/actions/permissions/workflow", {}
@@ -340,17 +399,53 @@ class LiveWellArchitectedAssessor:
             if isinstance(e, dict)
         ]
         repo_hooks = self._safe_get(f"/repos/{owner}/{repo}/hooks", [])
-        repo_runners = self._safe_get(
-            f"/repos/{owner}/{repo}/actions/runners", {}
+        repo_runners = self._safe_get(f"/repos/{owner}/{repo}/actions/runners", {})
+        repo_collaborators = self._safe_get(
+            f"/repos/{owner}/{repo}/collaborators?affiliation=direct&per_page=100", []
         )
+        repo_teams = self._safe_get(f"/repos/{owner}/{repo}/teams?per_page=100", [])
+        repo_copilot_cloud_agent = self._safe_get(
+            f"/repos/{owner}/{repo}/copilot/cloud-agent/configuration", {}
+        )
+        repo_pages = self._safe_get(f"/repos/{owner}/{repo}/pages", {})
+        repo_custom_properties = self._safe_get(f"/repos/{owner}/{repo}/properties/values", [])
+        repo_code_scanning = self._safe_get(
+            f"/repos/{owner}/{repo}/code-scanning/default-setup", {}
+        )
+        repo_code_quality = self._safe_get(
+            f"/repos/{owner}/{repo}/code-quality/setup", {}
+        )
+        repo_deploy_keys = self._safe_get(f"/repos/{owner}/{repo}/keys", [])
+        repo_actions_secrets = self._safe_get(f"/repos/{owner}/{repo}/actions/secrets", {})
+        repo_actions_variables = self._safe_get(f"/repos/{owner}/{repo}/actions/variables", {})
+
         return {
             "repo_meta": repo_data,
             "rulesets": rulesets if isinstance(rulesets, list) else [],
+            "branch_protection": branch_protection if isinstance(branch_protection, dict) else {},
             "actions_permissions": actions_perm if isinstance(actions_perm, dict) else {},
             "workflow_permissions": workflow_perm if isinstance(workflow_perm, dict) else {},
             "environments": envs,
             "repo_hooks": repo_hooks if isinstance(repo_hooks, list) else [],
             "repo_runners": (repo_runners.get("runners") or []) if isinstance(repo_runners, dict) else [],
+            "repo_collaborators": repo_collaborators if isinstance(repo_collaborators, list) else [],
+            "repo_teams": repo_teams if isinstance(repo_teams, list) else [],
+            "repo_copilot_cloud_agent": (
+                repo_copilot_cloud_agent if isinstance(repo_copilot_cloud_agent, dict) else {}
+            ),
+            "repo_pages": repo_pages if isinstance(repo_pages, dict) else {},
+            "repo_custom_properties": (
+                repo_custom_properties if isinstance(repo_custom_properties, list) else []
+            ),
+            "repo_code_scanning": repo_code_scanning if isinstance(repo_code_scanning, dict) else {},
+            "repo_code_quality": repo_code_quality if isinstance(repo_code_quality, dict) else {},
+            "repo_deploy_keys": repo_deploy_keys if isinstance(repo_deploy_keys, list) else [],
+            "repo_actions_secrets": (
+                repo_actions_secrets if isinstance(repo_actions_secrets, dict) else {}
+            ),
+            "repo_actions_variables": (
+                repo_actions_variables if isinstance(repo_actions_variables, dict) else {}
+            ),
             "remote_paths": [],
             "workflow_files": [],
         }
@@ -1469,6 +1564,413 @@ class LiveWellArchitectedAssessor:
             ),
         ])
 
+        # =====================================================================
+        # ADDITIONAL LIVE 2026-03-10 ORGANIZATION SETTINGS CONTROLS (SCREENSHOT 2)
+        # =====================================================================
+        org_budgets_raw = (snap.get("org_budgets") or {}).get("budgets") or []
+        org_budgets = [b for b in org_budgets_raw if isinstance(b, dict)]
+        org_act = snap.get("org_actions_permissions") or {}
+        org_wf = snap.get("org_workflow_permissions") or {}
+        org_sec_cfgs = snap.get("org_code_security") or []
+        org_ai_scan = snap.get("org_ai_scan") or {}
+        org_interaction = snap.get("org_interaction_limits") or {}
+        org_cs = snap.get("org_codespaces") or {}
+        org_ce = snap.get("org_content_exclusion") or {}
+
+        checks.extend([
+            WafCheckResult(
+                check_id="ORG-WAF-10",
+                scope="Organization",
+                pillar="Governance",
+                control_name="Org Settings -> Access -> Billing and Plans (Budgets & Spend Controls)",
+                verdict=("PASS" if len(org_budgets) > 0 else "WARN") if is_org else "ORG_UPGRADE_REQUIRED",
+                severity="Medium",
+                current_state=(
+                    f"active_budgets={len(org_budgets)}, skus={sorted({str(b.get('budget_product_sku')) for b in org_budgets})}"
+                    if is_org
+                    else "n/a (User account — Organization budgets require a GitHub Organization)"
+                ),
+                recommended_state=">=1 active budget guarding Actions / Copilot AI Credits / Packages spend",
+                what_is_missing=(
+                    "None — organization billing budgets are configured."
+                    if is_org and len(org_budgets) > 0
+                    else (
+                        "No billing budgets configured on the organization."
+                        if is_org
+                        else "Personal user accounts do not expose organization billing budgets."
+                    )
+                ),
+                feedback_and_remediation="Configure alerting and/or hard-stop budgets in Org Settings -> Billing and plans -> Budgets.",
+                cli_or_iac_fix=f"gh api /organizations/{owner}/settings/billing/budgets",
+                doc_reference="https://docs.github.com/en/rest/billing/budgets?apiVersion=2026-03-10",
+                nav_path="Org Settings -> Access -> Billing and plans",
+            ),
+            WafCheckResult(
+                check_id="ORG-WAF-11",
+                scope="Organization",
+                pillar="Governance",
+                control_name="Org Settings -> Access -> Moderation (Interaction Limits)",
+                verdict=("PASS" if bool(org_interaction.get("limit")) else "WARN") if is_org else "ORG_UPGRADE_REQUIRED",
+                severity="Low",
+                current_state=(
+                    f"interaction_limit={org_interaction.get('limit') or 'none'}"
+                    if is_org
+                    else "n/a (User account — Organization moderation requires a GitHub Organization)"
+                ),
+                recommended_state="Interaction limits reviewed for public repositories (or no public repos allowed)",
+                what_is_missing=(
+                    "None — interaction limit is active."
+                    if is_org and org_interaction.get("limit")
+                    else (
+                        "No temporary organization interaction limit is active (acceptable if org has no public repos)."
+                        if is_org
+                        else "Requires a GitHub Organization."
+                    )
+                ),
+                feedback_and_remediation="Use Moderation -> Interaction limits to restrict abusive activity on public organization repositories.",
+                cli_or_iac_fix=f"gh api /orgs/{owner}/interaction-limits",
+                doc_reference="https://docs.github.com/en/rest/interactions/orgs?apiVersion=2026-03-10",
+                nav_path="Org Settings -> Access -> Moderation",
+            ),
+            WafCheckResult(
+                check_id="ORG-WAF-12",
+                scope="Organization",
+                pillar="Application Security",
+                control_name="Org Settings -> Actions -> Permissions, SHA Pinning & Default GITHUB_TOKEN",
+                verdict=(
+                    "PASS"
+                    if (
+                        is_org
+                        and org_act.get("sha_pinning_required") is True
+                        and org_wf.get("default_workflow_permissions") == "read"
+                        and org_wf.get("can_approve_pull_request_reviews") is False
+                    )
+                    else ("FAIL" if is_org else "ORG_UPGRADE_REQUIRED")
+                ),
+                severity="High",
+                current_state=(
+                    f"allowed_actions={org_act.get('allowed_actions')}, sha_pinning_required={org_act.get('sha_pinning_required')}, default_workflow_permissions={org_wf.get('default_workflow_permissions')}, can_approve_pr={org_wf.get('can_approve_pull_request_reviews')}"
+                    if is_org
+                    else "n/a (User account — requires GitHub Organization)"
+                ),
+                recommended_state="allowed_actions=selected, sha_pinning_required=true, default_workflow_permissions=read, can_approve_pull_request_reviews=false",
+                what_is_missing=(
+                    "None — organization Actions permissions and default token meet Zero Trust baseline."
+                    if (
+                        is_org
+                        and org_act.get("sha_pinning_required") is True
+                        and org_wf.get("default_workflow_permissions") == "read"
+                        and org_wf.get("can_approve_pull_request_reviews") is False
+                    )
+                    else (
+                        "Enforce SHA pinning and least-privilege read-only default GITHUB_TOKEN at organization scope."
+                        if is_org
+                        else "Requires a GitHub Organization."
+                    )
+                ),
+                feedback_and_remediation="Configure Org Settings -> Actions -> General to require full-length commit SHA pinning and read-only GITHUB_TOKEN.",
+                cli_or_iac_fix=f"gh api -X PUT /orgs/{owner}/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false",
+                doc_reference="https://docs.github.com/en/rest/actions/permissions?apiVersion=2026-03-10",
+                nav_path="Org Settings -> Code, planning, and automation -> Actions",
+            ),
+            WafCheckResult(
+                check_id="ORG-WAF-13",
+                scope="Organization",
+                pillar="Application Security",
+                control_name="Org Settings -> Code, planning, and automation -> Codespaces Governance",
+                verdict=("PASS" if isinstance(org_cs.get("total_count"), int) else "WARN") if is_org else "ORG_UPGRADE_REQUIRED",
+                severity="Medium",
+                current_state=(
+                    f"active_org_codespaces={org_cs.get('total_count', 0)}"
+                    if is_org
+                    else "n/a (User account — requires GitHub Organization)"
+                ),
+                recommended_state="Monitor active org Codespaces, enforce machine-type/idle-timeout policies, and block public port forwarding",
+                what_is_missing=(
+                    "None — organization Codespaces inventory retrieved; verify idle timeout and port-visibility policies in Org Settings -> Codespaces."
+                    if is_org and isinstance(org_cs.get("total_count"), int)
+                    else "Requires a GitHub Organization with admin:org scope."
+                ),
+                feedback_and_remediation="Restrict Codespaces access, max idle timeout, and public port forwarding in Org Settings -> Codespaces.",
+                cli_or_iac_fix=f"gh api /orgs/{owner}/codespaces",
+                doc_reference="https://docs.github.com/en/rest/codespaces/organizations?apiVersion=2026-03-10",
+                nav_path="Org Settings -> Code, planning, and automation -> Codespaces",
+            ),
+            WafCheckResult(
+                check_id="ORG-WAF-14",
+                scope="Organization",
+                pillar="Application Security",
+                control_name="Org Settings -> Code Security -> Security Configurations & AI Scan",
+                verdict=(
+                    "PASS"
+                    if is_org and (len(org_sec_cfgs) > 0 or org_ai_scan.get("pr_scan") == "enabled")
+                    else ("WARN" if is_org else "ORG_UPGRADE_REQUIRED")
+                ),
+                severity="High",
+                current_state=(
+                    f"code_security_configs={len(org_sec_cfgs)}, ai_scan_pr={org_ai_scan.get('pr_scan', 'unknown')}, ai_scan_repo={org_ai_scan.get('repository_scan', 'unknown')}"
+                    if is_org
+                    else "n/a (User account — requires GitHub Organization)"
+                ),
+                recommended_state=">=1 enforced Code Security Configuration attached to org repositories + Code Scanning AI Scan reviewed",
+                what_is_missing=(
+                    "None — organization Code Security settings retrieved."
+                    if is_org and len(org_sec_cfgs) > 0
+                    else (
+                        "No custom/enforced organization Code Security Configuration found and AI Scan is disabled."
+                        if is_org
+                        else "Requires a GitHub Organization."
+                    )
+                ),
+                feedback_and_remediation="Create and attach an enforced Code Security Configuration in Org Settings -> Code security -> Configurations.",
+                cli_or_iac_fix=f"gh api /orgs/{owner}/code-security/configurations",
+                doc_reference="https://docs.github.com/en/rest/code-security/configurations?apiVersion=2026-03-10",
+                nav_path="Org Settings -> Security -> Code security & AI scan",
+            ),
+            WafCheckResult(
+                check_id="ORG-WAF-15",
+                scope="Organization",
+                pillar="Application Security",
+                control_name="Org Settings -> Copilot -> Content Exclusion Rules",
+                verdict=("PASS" if bool(org_ce) else "WARN") if is_org else "ORG_UPGRADE_REQUIRED",
+                severity="High",
+                current_state=(
+                    f"content_exclusion_repos_configured={len(org_ce)}"
+                    if is_org
+                    else "n/a (User account — requires GitHub Organization)"
+                ),
+                recommended_state="Organization-level Copilot content exclusion rules configured for secrets/sensitive paths",
+                what_is_missing=(
+                    "None — organization Copilot content exclusion rules are configured."
+                    if is_org and bool(org_ce)
+                    else (
+                        "No organization Copilot content exclusion rules are configured."
+                        if is_org
+                        else "Requires a GitHub Organization with Copilot Business/Enterprise."
+                    )
+                ),
+                feedback_and_remediation="Configure path exclusions (e.g., .env*, secrets/**, *.pem) in Org Settings -> Copilot -> Content exclusion.",
+                cli_or_iac_fix=f"gh api /orgs/{owner}/copilot/content_exclusion",
+                doc_reference="https://docs.github.com/en/rest/copilot/copilot-content-exclusion-management?apiVersion=2026-03-10",
+                nav_path="Org Settings -> Copilot -> Content exclusion",
+            ),
+        ])
+
+        # =====================================================================
+        # ADDITIONAL LIVE 2026-03-10 REPOSITORY SETTINGS CONTROLS (SCREENSHOT 3)
+        # =====================================================================
+        repo_collabs = snap.get("repo_collaborators") or []
+        direct_admins = [
+            c.get("login")
+            for c in repo_collabs
+            if isinstance(c, dict) and (c.get("permissions") or {}).get("admin") is True
+        ]
+        repo_teams = snap.get("repo_teams") or []
+        repo_ca = snap.get("repo_copilot_cloud_agent") or {}
+        repo_pages = snap.get("repo_pages") or {}
+        repo_props = snap.get("repo_custom_properties") or []
+        repo_cs_setup = snap.get("repo_code_scanning") or {}
+        repo_cq_setup = snap.get("repo_code_quality") or {}
+        repo_keys = snap.get("repo_deploy_keys") or []
+        write_keys = [k.get("title") or k.get("id") for k in repo_keys if isinstance(k, dict) and k.get("read_only") is False]
+        repo_secrets_count = int((snap.get("repo_actions_secrets") or {}).get("total_count") or 0)
+        repo_vars_count = int((snap.get("repo_actions_variables") or {}).get("total_count") or 0)
+        branch_prot = snap.get("branch_protection") or {}
+
+        # Enhance REPO-WAF-03 to also recognize classic Branch Protection if rulesets are empty
+        if not active_rulesets and bool(branch_prot):
+            for c in checks:
+                if c.check_id == "REPO-WAF-03":
+                    c.verdict = "WARN"
+                    c.current_state = "0 active rulesets; classic branch protection is active on default branch"
+                    c.what_is_missing = "Classic branch protection is active, but modern Repository Rulesets are recommended for layered enforcement and auditability."
+                    break
+
+        checks.extend([
+            WafCheckResult(
+                check_id="REPO-WAF-24",
+                scope="Repository",
+                pillar="Governance",
+                control_name="Repo Settings -> Access -> Collaborators and Teams (Least Privilege)",
+                verdict="PASS" if (len(direct_admins) <= 2 and (not is_org or len(repo_teams) > 0)) else "WARN",
+                severity="High",
+                current_state=f"direct_collaborators={len(repo_collabs)}, direct_admins={len(direct_admins)}, teams={len(repo_teams)}",
+                recommended_state="Manage access via Teams rather than standing individual direct admin collaborators",
+                what_is_missing=(
+                    "None — direct admin footprint is minimal."
+                    if len(direct_admins) <= 2 and (not is_org or len(repo_teams) > 0)
+                    else f"Direct admin collaborators={len(direct_admins)}, assigned teams={len(repo_teams)}; prefer team-based RBAC."
+                ),
+                feedback_and_remediation="Grant repository roles via Entra-synced GitHub Teams in Repo Settings -> Access -> Collaborators and teams.",
+                cli_or_iac_fix=f"gh api /repos/{owner}/{repo}/collaborators?affiliation=direct",
+                doc_reference="https://docs.github.com/en/rest/collaborators/collaborators?apiVersion=2026-03-10",
+                nav_path="Repo Settings -> Access -> Collaborators and teams",
+            ),
+            WafCheckResult(
+                check_id="REPO-WAF-25",
+                scope="Repository",
+                pillar="Application Security",
+                control_name="Repo Settings -> Code and automation -> Copilot (Cloud Agent Firewall & Review Tools)",
+                verdict=(
+                    "PASS"
+                    if (
+                        repo_ca.get("is_firewall_enabled") is True
+                        and repo_ca.get("require_actions_workflow_approval") is True
+                    )
+                    else ("WARN" if bool(repo_ca) else "NOT_ASSESSED")
+                ),
+                severity="High",
+                current_state=(
+                    f"firewall_enabled={repo_ca.get('is_firewall_enabled')}, require_workflow_approval={repo_ca.get('require_actions_workflow_approval')}, copilot_code_review={(repo_ca.get('enabled_tools') or {}).get('copilot_code_review')}, codeql={(repo_ca.get('enabled_tools') or {}).get('codeql')}"
+                    if bool(repo_ca)
+                    else "Copilot Cloud Agent configuration not returned"
+                ),
+                recommended_state="is_firewall_enabled=true, require_actions_workflow_approval=true, enabled_tools.{codeql,copilot_code_review,secret_scanning}=true",
+                what_is_missing=(
+                    "None — Cloud Agent firewall and Actions workflow approval gates are enforced."
+                    if (
+                        repo_ca.get("is_firewall_enabled") is True
+                        and repo_ca.get("require_actions_workflow_approval") is True
+                    )
+                    else "Enable Cloud Agent Firewall and require human approval before Actions workflows run on agent PRs."
+                ),
+                feedback_and_remediation="Review Repo Settings -> Copilot -> Coding agent to enforce firewall allowlist and workflow approval.",
+                cli_or_iac_fix=f"gh api /repos/{owner}/{repo}/copilot/cloud-agent/configuration",
+                doc_reference="https://docs.github.com/en/rest/copilot/copilot-cloud-agent-management?apiVersion=2026-03-10",
+                nav_path="Repo Settings -> Code and automation -> Copilot",
+            ),
+            WafCheckResult(
+                check_id="REPO-WAF-26",
+                scope="Repository",
+                pillar="Governance",
+                control_name="Repo Settings -> Code and automation -> Pages (Exposure & HTTPS Enforcement)",
+                verdict=(
+                    "PASS"
+                    if (not bool(repo_pages) or repo_pages.get("https_enforced") is True)
+                    else "WARN"
+                ),
+                severity="Medium",
+                current_state=(
+                    f"pages_enabled=true, public={repo_pages.get('public')}, https_enforced={repo_pages.get('https_enforced')}, build_type={repo_pages.get('build_type')}"
+                    if bool(repo_pages)
+                    else "pages_enabled=false"
+                ),
+                recommended_state="Disable Pages on internal code repos; if enabled, enforce HTTPS and private/access-controlled Pages",
+                what_is_missing=(
+                    "None — Pages is either disabled or enforces HTTPS."
+                    if (not bool(repo_pages) or repo_pages.get("https_enforced") is True)
+                    else "GitHub Pages does not enforce HTTPS."
+                ),
+                feedback_and_remediation="Enable 'Enforce HTTPS' and restrict Pages visibility in Repo Settings -> Pages.",
+                cli_or_iac_fix=f"gh api /repos/{owner}/{repo}/pages",
+                doc_reference="https://docs.github.com/en/rest/pages/pages?apiVersion=2026-03-10",
+                nav_path="Repo Settings -> Code and automation -> Pages",
+            ),
+            WafCheckResult(
+                check_id="REPO-WAF-27",
+                scope="Repository",
+                pillar="Governance",
+                control_name="Repo Settings -> Code and automation -> Custom Properties Assigned",
+                verdict=("PASS" if len(repo_props) > 0 else "WARN") if is_org else "ORG_UPGRADE_REQUIRED",
+                severity="Medium",
+                current_state=(
+                    f"assigned_custom_properties={len(repo_props)}"
+                    if is_org
+                    else "n/a (User account — Custom properties require a GitHub Organization)"
+                ),
+                recommended_state="Repository tagged with repository_tier, data_classification, and cost_center",
+                what_is_missing=(
+                    "None — custom property values are assigned to this repository."
+                    if is_org and len(repo_props) > 0
+                    else (
+                        "No custom properties are assigned to this repository yet."
+                        if is_org
+                        else "Personal user repositories do not support Organization Custom Properties."
+                    )
+                ),
+                feedback_and_remediation="Assign repository_tier and data_classification in Repo Settings -> Custom properties.",
+                cli_or_iac_fix=f"gh api /repos/{owner}/{repo}/properties/values",
+                doc_reference="https://docs.github.com/en/rest/repos/custom-properties?apiVersion=2026-03-10",
+                nav_path="Repo Settings -> Code and automation -> Custom properties",
+            ),
+            WafCheckResult(
+                check_id="REPO-WAF-28",
+                scope="Repository",
+                pillar="Application Security",
+                control_name="Repo Settings -> Security -> Advanced Security (CodeQL Code Scanning Setup)",
+                verdict="PASS" if repo_cs_setup.get("state") == "configured" else "FAIL",
+                severity="High",
+                current_state=f"code_scanning_default_setup={repo_cs_setup.get('state', 'unknown')}, languages={repo_cs_setup.get('languages', [])}",
+                recommended_state="code_scanning_default_setup=configured (or advanced CodeQL workflow active)",
+                what_is_missing=(
+                    "None — CodeQL default setup is configured."
+                    if repo_cs_setup.get("state") == "configured"
+                    else "Code scanning (CodeQL) default setup is not configured on this repository."
+                ),
+                feedback_and_remediation="Enable CodeQL default setup in Repo Settings -> Security -> Advanced Security -> Code scanning.",
+                cli_or_iac_fix=f"gh api -X PATCH /repos/{owner}/{repo}/code-scanning/default-setup -f state=configured",
+                doc_reference="https://docs.github.com/en/rest/code-scanning/code-scanning?apiVersion=2026-03-10",
+                nav_path="Repo Settings -> Security -> Advanced Security",
+            ),
+            WafCheckResult(
+                check_id="REPO-WAF-29",
+                scope="Repository",
+                pillar="Productivity",
+                control_name="Repo Settings -> Security -> Code Quality (Preview)",
+                verdict="PASS" if repo_cq_setup.get("state") == "configured" else "WARN",
+                severity="Low",
+                current_state=f"code_quality_setup={repo_cq_setup.get('state', 'not-configured')}, languages={repo_cq_setup.get('languages', [])}, schedule={repo_cq_setup.get('schedule')}",
+                recommended_state="code_quality_setup=configured (push/PR + weekly maintainability & reliability scans)",
+                what_is_missing=(
+                    "None — GitHub Code Quality is configured."
+                    if repo_cq_setup.get("state") == "configured"
+                    else "GitHub Code Quality (Preview) is not yet configured on this repository."
+                ),
+                feedback_and_remediation="Enable Code Quality in Repo Settings -> Security -> Code quality to surface maintainability & reliability findings on PRs.",
+                cli_or_iac_fix=f"gh api /repos/{owner}/{repo}/code-quality/setup",
+                doc_reference="https://docs.github.com/en/rest/code-quality/code-quality?apiVersion=2026-03-10",
+                nav_path="Repo Settings -> Security -> Code quality",
+            ),
+            WafCheckResult(
+                check_id="REPO-WAF-30",
+                scope="Repository",
+                pillar="Application Security",
+                control_name="Repo Settings -> Security -> Deploy Keys (No Write-Access SSH Keys)",
+                verdict="PASS" if len(write_keys) == 0 else "FAIL",
+                severity="High",
+                current_state=f"total_deploy_keys={len(repo_keys)}, write_access_deploy_keys={len(write_keys)}",
+                recommended_state="0 write-access SSH deploy keys (use short-lived GitHub App tokens or OIDC instead)",
+                what_is_missing=(
+                    "None — 0 write-access deploy keys found."
+                    if len(write_keys) == 0
+                    else f"Found {len(write_keys)} deploy key(s) with write access: {write_keys}."
+                ),
+                feedback_and_remediation="Remove write-access deploy keys in Repo Settings -> Security -> Deploy keys and migrate to GitHub Apps or OIDC.",
+                cli_or_iac_fix=f"gh api /repos/{owner}/{repo}/keys",
+                doc_reference="https://docs.github.com/en/rest/deploy-keys/deploy-keys?apiVersion=2026-03-10",
+                nav_path="Repo Settings -> Security -> Deploy keys",
+            ),
+            WafCheckResult(
+                check_id="REPO-WAF-31",
+                scope="Repository",
+                pillar="Application Security",
+                control_name="Repo Settings -> Security -> Secrets and Variables (Static Secret Hygiene)",
+                verdict="PASS" if repo_secrets_count == 0 else "WARN",
+                severity="Medium",
+                current_state=f"repo_actions_secrets_count={repo_secrets_count}, repo_actions_variables_count={repo_vars_count}",
+                recommended_state="Prefer OIDC federated credentials and protected Environment secrets over repo-wide static Actions secrets",
+                what_is_missing=(
+                    "None — 0 repo-wide static Actions secrets stored."
+                    if repo_secrets_count == 0
+                    else f"{repo_secrets_count} repo-wide Actions secret(s) exist; review if they should move to protected Environments or OIDC."
+                ),
+                feedback_and_remediation="Scope sensitive secrets to protected Environments with required reviewers or migrate cloud credentials to OIDC.",
+                cli_or_iac_fix=f"gh api /repos/{owner}/{repo}/actions/secrets",
+                doc_reference="https://docs.github.com/en/rest/actions/secrets?apiVersion=2026-03-10",
+                nav_path="Repo Settings -> Security -> Secrets and variables",
+            ),
+        ])
+
         check_by_id = {check.check_id: check for check in checks}
 
         def _endpoint_succeeded(endpoint: str) -> bool:
@@ -1596,16 +2098,41 @@ class LiveWellArchitectedAssessor:
                         ),
                     )
 
+                enterprise_audit_endpoint = f"/enterprises/{enterprise}/audit-log/streams"
+                if _endpoint_succeeded(enterprise_audit_endpoint):
+                    audit_streams = enterprise_data.get("audit_log_streams") or []
+                    active_streams = [
+                        s for s in audit_streams if isinstance(s, dict) and s.get("enabled") is True
+                    ]
+                    _set_live_result(
+                        "ENT-WAF-05",
+                        "PASS" if active_streams else "FAIL",
+                        f"total_audit_streams={len(audit_streams)}, enabled_streams={len(active_streams)}",
+                        (
+                            "None — active enterprise audit log stream configured."
+                            if active_streams
+                            else "No active enterprise audit log stream is configured (stream to Event Hubs / Sentinel)."
+                        ),
+                    )
+
+                billing_budgets_endpoint = f"/enterprises/{enterprise}/settings/billing/budgets"
                 billing_endpoint = f"/enterprises/{enterprise}/settings/billing/usage/summary"
                 ai_credit_endpoint = f"/enterprises/{enterprise}/settings/billing/ai_credit/usage"
-                if _endpoint_succeeded(billing_endpoint) and _endpoint_succeeded(ai_credit_endpoint):
+                if _endpoint_succeeded(billing_budgets_endpoint) or (
+                    _endpoint_succeeded(billing_endpoint) and _endpoint_succeeded(ai_credit_endpoint)
+                ):
+                    ent_budgets = ((enterprise_data.get("billing_budgets") or {}).get("budgets")) or []
                     billing_usage = enterprise_data.get("billing_usage") or {}
                     ai_credit_usage = enterprise_data.get("ai_credit_usage") or {}
                     _set_live_result(
                         "ENT-WAF-07",
-                        "WARN",
-                        f"billing_usage_available={bool(billing_usage)}, ai_credit_usage_available={bool(ai_credit_usage)}",
-                        "Live usage was collected, but budget limits, user-level budgets, and cost-center enforcement require explicit policy evidence.",
+                        "PASS" if len(ent_budgets) > 0 else "WARN",
+                        f"enterprise_budgets={len(ent_budgets)}, billing_usage_available={bool(billing_usage)}, ai_credit_usage_available={bool(ai_credit_usage)}",
+                        (
+                            "None — enterprise billing budgets and usage telemetry are active."
+                            if len(ent_budgets) > 0
+                            else "Billing usage was collected, but no enterprise-level budgets were returned."
+                        ),
                     )
 
                 model_endpoint = f"/enterprises/{enterprise}/copilot/model-policies"
@@ -1659,14 +2186,18 @@ class LiveWellArchitectedAssessor:
                 org_admins_endpoint = f"/orgs/{owner}/members?role=admin"
                 if _endpoint_succeeded(org_admins_endpoint):
                     org_admin_count = len(snap.get("org_admins") or [])
+                    org_roles_count = int((snap.get("org_roles") or {}).get("total_count") or 0)
+                    custom_repo_roles_count = int(
+                        (snap.get("org_custom_repo_roles") or {}).get("total_count") or 0
+                    )
                     _set_live_result(
                         "ORG-WAF-05",
                         "PASS" if 2 <= org_admin_count <= 4 else "WARN",
-                        f"live_organization_admin_count={org_admin_count}",
+                        f"live_organization_admin_count={org_admin_count}, org_roles={org_roles_count}, custom_repo_roles={custom_repo_roles_count}",
                         (
-                            "None for owner-count posture; Security Manager assignments require role-specific evidence."
+                            "None for owner-count posture; review Security Manager role assignments in Org Settings -> Organization roles."
                             if 2 <= org_admin_count <= 4
-                            else "Recommended organization owner count is 2–4; verify Security Manager role assignments separately."
+                            else "Recommended organization owner count is 2–4; review Organization & Repository roles."
                         ),
                     )
 
@@ -1774,7 +2305,9 @@ class LiveWellArchitectedAssessor:
             f"/enterprises/{enterprise}/organizations": {"ENT-WAF-02"},
             f"/enterprises/{enterprise}/admins": {"ENT-WAF-03"},
             f"/enterprises/{enterprise}/actions/permissions": {"ENT-WAF-04"},
+            f"/enterprises/{enterprise}/audit-log/streams": {"ENT-WAF-05"},
             f"/enterprises/{enterprise}/code-security/configurations": {"ENT-WAF-06"},
+            f"/enterprises/{enterprise}/settings/billing/budgets": {"ENT-WAF-07"},
             f"/enterprises/{enterprise}/settings/billing/usage/summary": {"ENT-WAF-07"},
             f"/enterprises/{enterprise}/settings/billing/ai_credit/usage": {"ENT-WAF-07"},
             f"/enterprises/{enterprise}/copilot/model-policies": {"AIC-WAF-02"},
@@ -1785,13 +2318,27 @@ class LiveWellArchitectedAssessor:
             f"/repos/{owner}/{repo}/actions/permissions/workflow": {"REPO-WAF-13"},
             f"/repos/{owner}/{repo}/environments": {"REPO-WAF-15"},
             f"/repos/{owner}/{repo}/hooks": {"REPO-WAF-19"},
-            f"/orgs/{owner}": {"ORG-WAF-01", "ORG-WAF-02"},
+            f"/repos/{owner}/{repo}/collaborators?affiliation=direct&per_page=100": {"REPO-WAF-24"},
+            f"/repos/{owner}/{repo}/copilot/cloud-agent/configuration": {"REPO-WAF-25"},
+            f"/repos/{owner}/{repo}/properties/values": {"REPO-WAF-27"},
+            f"/repos/{owner}/{repo}/code-scanning/default-setup": {"REPO-WAF-28"},
+            f"/repos/{owner}/{repo}/code-quality/setup": {"REPO-WAF-29"},
+            f"/repos/{owner}/{repo}/keys": {"REPO-WAF-30"},
+            f"/repos/{owner}/{repo}/actions/secrets": {"REPO-WAF-31"},
+            f"/orgs/{owner}": {"ORG-WAF-01", "ORG-WAF-02", "ORG-WAF-06"},
             f"/orgs/{owner}/properties/schema": {"ORG-WAF-03"},
             f"/orgs/{owner}/rulesets": {"ORG-WAF-04"},
             f"/orgs/{owner}/members?role=admin": {"ORG-WAF-05"},
             f"/orgs/{owner}/copilot/model-policies": {"ORG-WAF-07"},
             f"/orgs/{owner}/copilot/billing": {"ORG-WAF-07"},
             f"/orgs/{owner}/copilot/coding-agent/permissions": {"ORG-WAF-08"},
+            f"/organizations/{owner}/settings/billing/budgets": {"ORG-WAF-10"},
+            f"/orgs/{owner}/interaction-limits": {"ORG-WAF-11"},
+            f"/orgs/{owner}/actions/permissions": {"ORG-WAF-12"},
+            f"/orgs/{owner}/actions/permissions/workflow": {"ORG-WAF-12"},
+            f"/orgs/{owner}/codespaces": {"ORG-WAF-13"},
+            f"/orgs/{owner}/code-security/configurations": {"ORG-WAF-14"},
+            f"/orgs/{owner}/copilot/content_exclusion": {"ORG-WAF-15"},
         }
         check_by_id = {check.check_id: check for check in checks}
         for failed_endpoint, error in failed_endpoints.items():

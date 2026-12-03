@@ -672,19 +672,16 @@ try {
             'Confirm the selected Organization belongs to the selected Enterprise.'
             'Review Enterprise administrator count and administrative scope.'
             'Inspect Enterprise Actions allowlisting and full-SHA pinning policy.'
-            'Inspect Enterprise-enforced code-security configurations.'
-            'Read billing and AI-credit usage visibility without changing budgets.'
-            'Inspect Enterprise Copilot model, feature, and custom-agent source settings.'
+            'Inspect Enterprise Audit Log Streams and Enterprise-enforced Code Security Configurations.'
+            'Inspect Enterprise Billing Budgets, usage summary, and AI-credit visibility.'
+            'Inspect Enterprise AI Controls: Copilot allowed models, feature policies (Spark/Editor previews), and custom-agent source.'
         ) `
         -Evidence @(
-            'GET /enterprises/{enterprise}/organizations'
-            'GET /enterprises/{enterprise}/admins'
-            'GET /enterprises/{enterprise}/actions/permissions'
+            'GET /enterprises/{enterprise}/organizations & /admins'
+            'GET /enterprises/{enterprise}/actions/permissions & /audit-log/streams'
             'GET /enterprises/{enterprise}/code-security/configurations'
-            'GET /enterprises/{enterprise}/settings/billing/*'
-            'GET /enterprises/{enterprise}/copilot/model-policies'
-            'GET /enterprises/{enterprise}/copilot/feature-policies'
-            'GET /enterprises/{enterprise}/copilot/custom-agents/source'
+            'GET /enterprises/{enterprise}/settings/billing/{budgets,usage/summary,ai_credit/usage}'
+            'GET /enterprises/{enterprise}/copilot/{model-policies,feature-policies,custom-agents/source}'
         ) `
         -Files @(
             'Start-GitHubInitialAssessment.ps1 (Stage 1 orchestration)'
@@ -712,18 +709,18 @@ try {
         -Stage 'Stage 2' `
         -Title 'Customer Organization Settings Audit' `
         -Checks @(
-            'Review Organization base repository permissions and public-repository creation rights.'
-            'Check Organization Two-Factor Authentication (2FA) enforcement.'
-            'Inspect repository custom-property schema and active Organization rulesets.'
-            'Count Organization owners and review Actions defaults.'
-            'Inspect Organization Copilot billing, model policy, and coding-agent permissions.'
+            'Access: Billing & plans (budgets), Organization & Repository roles, Member privileges (base permission & public repos), Moderation, and 2FA enforcement.'
+            'Code, planning & automation: Repository custom properties, Organization rulesets, Actions permissions/SHA pinning, and Codespaces.'
+            'Security: Organization Code Security Configurations and Code Scanning AI Scan.'
+            'Copilot: Access/Billing, Policies, Allowed Models, Content Exclusion, and Coding Agent repository allowlist.'
         ) `
         -Evidence @(
             'GET /orgs/{org} (base permission, public repo creation, 2FA)'
-            'GET /orgs/{org}/rulesets'
-            'GET /orgs/{org}/properties/schema'
-            'GET /orgs/{org}/members?role=admin'
-            'GET /orgs/{org}/copilot/*'
+            'GET /organizations/{org}/settings/billing/budgets & /orgs/{org}/interaction-limits'
+            'GET /orgs/{org}/{members?role=admin,organization-roles,custom-repository-roles}'
+            'GET /orgs/{org}/{properties/schema,rulesets,actions/permissions*,codespaces}'
+            'GET /orgs/{org}/{code-security/configurations,code-scanning/ai-scan}'
+            'GET /orgs/{org}/copilot/{billing,model-policies,coding-agent/permissions,content_exclusion}'
         ) `
         -Files @(
             'Start-GitHubInitialAssessment.ps1 (Stage 2 orchestration)'
@@ -751,16 +748,16 @@ try {
         -Stage 'Stage 3' `
         -Title 'Optional Customer Repository Settings Audit & Report Export' `
         -Checks @(
-            $(if ($Repo) { "Review visibility, default branch, merge strategy, wiki, and branch cleanup for $Owner/$Repo." } else { 'Repository assessment was skipped; all Repository controls will be NOT_ASSESSED.' })
-            'Inspect repository rulesets, Actions token defaults, environments, and SHA-pinning enforcement.'
-            'Inspect secret scanning, push protection, validity checks, and Dependabot security updates.'
-            'Inspect live webhook TLS posture without reading source code or Git trees.'
-            'Generate persistent HTML, Prefilled Excel (.xlsx), Markdown, CSV, and JSON reports.'
+            $(if ($Repo) { "General: Visibility, default branch, merge strategy, wiki, commit signoff, and auto-delete branches for $Owner/$Repo." } else { 'Repository assessment was skipped; all Repository controls will be NOT_ASSESSED.' })
+            'Access: Direct collaborators, admin footprint, and assigned Teams.'
+            'Code & automation: Rulesets/Branch protection, Actions permissions & SHA pinning, Webhooks TLS, Copilot Cloud Agent firewall/review tools, Environments, Pages HTTPS, and Custom properties.'
+            'Security: Secret scanning, Push protection, Validity checks, Dependabot, CodeQL default setup, Code Quality (Preview), Deploy keys, and Actions secrets/variables inventory.'
+            'Export interactive HTML, Prefilled Excel (.xlsx), Markdown, CSV, and JSON reports.'
         ) `
         -Evidence @(
-            $(if ($Repo) { "GET /repos/$Owner/$Repo" } else { 'No repository API calls will be made.' })
-            $(if ($Repo) { "GET /repos/$Owner/$Repo/rulesets & /actions/permissions*" } else { 'Repository scope_not_selected evidence marker' })
-            $(if ($Repo) { "GET /repos/$Owner/$Repo/environments & /hooks" } else { 'Repository controls remain NOT_ASSESSED' })
+            $(if ($Repo) { "GET /repos/$Owner/$Repo & /collaborators & /teams" } else { 'No repository API calls will be made.' })
+            $(if ($Repo) { "GET /repos/$Owner/$Repo/{rulesets,branches/*/protection,actions/permissions*,environments,hooks,pages,properties/values}" } else { 'Repository scope_not_selected evidence marker' })
+            $(if ($Repo) { "GET /repos/$Owner/$Repo/{copilot/cloud-agent/configuration,code-scanning/default-setup,code-quality/setup,keys,actions/secrets}" } else { 'Repository controls remain NOT_ASSESSED' })
         ) `
         -Files @(
             'Start-GitHubInitialAssessment.ps1 (Stage 3 orchestration & artifact links)'
