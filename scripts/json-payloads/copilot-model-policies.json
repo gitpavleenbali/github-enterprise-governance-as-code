@@ -1,0 +1,11 @@
+{
+  "default_availability": {
+    "policy_state": "disabled"
+  },
+  "models": [
+    { "model_name": "gpt-4.1", "policy_state": "enabled" },
+    { "model_name": "gpt-5.3-codex", "policy_state": "enabled" },
+    { "model_name": "claude-sonnet-4", "policy_state": "enabled" },
+    { "model_name": "claude-opus-4", "policy_state": "delegate_to_organizations" }
+  ]
+}

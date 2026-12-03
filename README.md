@@ -87,6 +87,18 @@ terraform -chdir=terraform init -backend=false
 terraform -chdir=terraform validate
 ```
 
+### Zero-Terraform Option (Azure Bicep + Native PowerShell / `gh api` + JSON / Python)
+Organizations that do not use Terraform can deploy the Azure landing zone with **native Azure Bicep** and govern GitHub SaaS settings with **pure PowerShell 7+**, **`gh api` + JSON**, or **Python** — see [`docs/no-terraform-guide.md`](docs/no-terraform-guide.md):
+```powershell
+# 1. Validate native Azure Bicep template (Private AKS + ARC + OIDC + Event Hubs + Log Analytics)
+az bicep build --file bicep/azure-arc-aks/main.bicep
+
+# 2. Pure PowerShell 7+ GitHub REST 2026-03-10 automation (zero Terraform, zero Python)
+.\scripts\powershell-native\Apply-OrgAndRulesetBaseline.ps1 -Org "enterprise-core" -DryRun
+.\scripts\powershell-native\Apply-CopilotAiGovernance.ps1 -Enterprise "enterprise-platform" -SourceOrgId 42001 -DryRun
+.\scripts\powershell-native\Export-CopilotAndBillingReports.ps1 -Enterprise "enterprise-platform" -Org "enterprise-core" -DryRun
+```
+
 ---
 
 ## Repository Structure
@@ -124,6 +136,7 @@ terraform -chdir=terraform validate
 | [`docs/deployment-guide.md`](docs/deployment-guide.md) | Greenfield and brownfield adoption playbooks |
 | [`docs/troubleshooting.md`](docs/troubleshooting.md) | Copilot client proxy/TLS, Cloud Agent, ARC runner, and API diagnostic playbooks |
 | [`docs/limitations.md`](docs/limitations.md) | Transparent matrix of manual-only settings, public preview feature flags, and platform caveats |
+| [`docs/no-terraform-guide.md`](docs/no-terraform-guide.md) | Zero-Terraform options: native Azure Bicep (`bicep/azure-arc-aks/`), pure PowerShell 7+ REST/GraphQL, `gh api` + JSON payloads, and Python |
 
 ---
 
