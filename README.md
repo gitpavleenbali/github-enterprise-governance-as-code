@@ -16,6 +16,39 @@
 
 This repository is structured as a **live presenter and customer navigation guide** for a mature enterprise audience (Enterprise Owners, Organization Owners, Platform Engineers, Security Architects, and FinOps Leads).
 
+### Quick Start: Run the Centralized 6-Stage Initial Assessment Wizard (`Start-GitHubInitialAssessment.ps1`)
+
+Any customer or administrator can clone this repository, sign in with their GitHub account, and run **`.\Start-GitHubInitialAssessment.ps1`** to execute a **stage-by-stage GitHub Well-Architected & Microsoft Zero Trust Initial Assessment** across **46 controls** mapped directly to the GitHub Portal navigation menus:
+
+```powershell
+# Step 1: Clone the repository and set your working directory
+git clone https://github.com/gitpavleenbali/github-enterprise-governance-as-code.git
+cd "github-enterprise-governance-as-code"
+# (Or locally: cd "C:\CodeSpace\MS Customers\Uniper\GitHub Admin Workshop\GH Admin Code")
+
+# Step 2: Run against this repository using your signed-in GitHub CLI account
+.\Start-GitHubInitialAssessment.ps1 -Owner "gitpavleenbali" -Repo "github-enterprise-governance-as-code"
+
+# Step 3: For a customer to sign in interactively and assess their own Enterprise / Org / Repository:
+.\Start-GitHubInitialAssessment.ps1 -InteractiveLogin -Enterprise "<customer-enterprise>" -Owner "<customer-org>" -Repo "<customer-repo>"
+```
+
+#### What `.\Start-GitHubInitialAssessment.ps1` Evaluates Stage-by-Stage (46 Controls):
+- **Stage 0 — GitHub Authentication & Account Scope Discovery:** Verifies `gh` CLI login (or launches interactive browser login with `-InteractiveLogin`), detects User vs Organization account, and binds API credentials.
+- **Stage 1 — Enterprise Top-Nav (`Overview` | `Organizations` | `People` | `Policies` | `GitHub Connect` | `Security` | `Billing and licensing`):** Evaluates GHEC + EMU, EU Data Residency, single-primary-org topology, Entra SAML/SCIM, 2–5 Owners w/ PIM, Custom Enterprise Roles, PAT/Deploy Key restrictions, IP Allow List, Enterprise Security Configurations (`enterprise_enforced`), and **GitHub AI Credits ($0.01/cr; 1,900/3,900 pooled + ULBs & Cost Centers)**.
+- **Stage 2 — Enterprise AI Controls Left-Nav (`Agents` | `Copilot` | `MCP`):** Evaluates `.github-private` configuration source (`copilot/managed-settings.json` with `disableBypassPermissionsMode: true`), Partner Agents, **GitHub Agentic Workflows (`gh-aw`) + APM (`apm-policy.yaml`)**, Access Management, Content Exclusion, Allowed Models (fail-closed default), Public Code Matching (`block`), **GitHub Spark (`Force Spark repo creation within the organization`)**, **Editor Preview Features**, and **Azure API Center v0.1 MCP Registry**.
+- **Stage 3 — Organization Settings Left-Nav (`Access` | `Code, planning, and automation` | `Copilot`):** Evaluates Billing & Plans, Organization/Repository Roles & Security Managers, Member Privileges (`Base permissions: No permission`, block public repos/pages/forking), Import/Export & Moderation, Repository Custom Properties (`repository_tier`) & Layered Branch/Tag/Push Rulesets, Codespaces port forwarding, and **Organization Copilot** (*Access, Policies, Models, Custom Instructions, Custom Model [Preview/BYOK], Content Exclusion, Coding Agent*).
+- **Stage 4 — Repository Settings Left-Nav (`General` | `Access` | `Code and automation` | `Security` | `Copilot`):** Queries live GitHub REST API (`2026-03-10`) for Visibility, Default Branch (`main`), Squash Merge strategy, `delete_branch_on_merge`, `web_commit_signoff_required`, Wiki surface, `.github/CODEOWNERS`, Active Rulesets, `GITHUB_TOKEN` (`read-only`), Full Commit SHA Pinning, Protected Environments (`staging`/`production` OIDC), **GitHub Models (Preview)**, Webhooks, Secret Scanning, Push Protection, Validity Checks, Non-Provider/AI Secrets, Dependabot, and **Repository Copilot** (*Content Exclusion, Code Review, Coding Agent, `copilot-setup-steps.yml`, `.github/agents/`*).
+- **Stage 5 — Ephemeral ARC on Private AKS, Microsoft Agent 365 Observability & Azure SRE Agent:** Evaluates Terraform & Native Bicep ARC landing zone, **Microsoft Agent 365** (Purview DSPM for AI `AIInvokeAgent`/`AIExecuteTool` + Defender `CloudAppEvents`), and **Azure SRE Agent** (`Review Mode` + BYO GitHub App + MCP + `TraceId` KQL).
+
+#### Generated Customer-Shareable Assessment Outputs:
+- **Live Interactive HTML Scorecard (GitHub Pages):** [`docs/assessment/well-architected-assessment.html`](https://gitpavleenbali.github.io/github-enterprise-governance-as-code/assessment/well-architected-assessment.html)
+- **Downloadable Excel-Ready CSV in Repo:** [`docs/assessment/well-architected-assessment.csv`](https://gitpavleenbali.github.io/github-enterprise-governance-as-code/assessment/well-architected-assessment.csv)
+- **Markdown & JSON Assessment Reports in Repo:** [`docs/assessment/well-architected-assessment.md`](docs/assessment/well-architected-assessment.md) · [`docs/assessment/well-architected-assessment.json`](docs/assessment/well-architected-assessment.json)
+- **Native Excel Workbook (General Label):** [GitHub Governance and Well-Architected Assessment.xlsx](https://microsofteur-my.sharepoint.com/personal/pavleenbali_microsoft_com/_layouts/15/Doc.aspx?sourcedoc=%7B93479D67-536E-469C-B114-B936055250AC%7D&file=GitHub%20Governance%20and%20Well-Architected%20Assessment.xlsx&action=default&mobileredirect=true)
+
+---
+
 ### How to Open the Session (First 3 Minutes)
 1. **Open Two Browser Tabs Side-by-Side:**
    - **Tab A — Live Interactive Workshop Portal (GitHub Pages):** **[`https://gitpavleenbali.github.io/github-enterprise-governance-as-code/`](https://gitpavleenbali.github.io/github-enterprise-governance-as-code/)**

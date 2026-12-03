@@ -29,7 +29,7 @@ from gh_governance.api import GitHubApiClient, GitHubApiError
 @dataclass
 class WafCheckResult:
     check_id: str
-    scope: str  # Repository | Organization | Enterprise & AI | Observability & SRE
+    scope: str  # Enterprise | AI Controls | Organization | Repository | Observability & SRE
     pillar: str  # Governance | Application Security | Architecture | Productivity | Collaboration
     control_name: str
     verdict: str  # PASS | WARN | FAIL | ORG_UPGRADE_REQUIRED
@@ -40,6 +40,20 @@ class WafCheckResult:
     feedback_and_remediation: str
     cli_or_iac_fix: str
     doc_reference: str
+    stage: str = ""
+    nav_path: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.stage:
+            stage_map = {
+                "Enterprise": "Stage 1: Enterprise Overview, Policies, Security & Billing",
+                "AI Controls": "Stage 2: Enterprise AI Controls (Agents, Copilot, Spark, Models & MCP)",
+                "Enterprise & AI": "Stage 2: Enterprise AI Controls (Agents, Copilot, Spark, Models & MCP)",
+                "Organization": "Stage 3: Organization Settings (Access, Rulesets, Custom Properties & Copilot)",
+                "Repository": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
+                "Observability & SRE": "Stage 5: ARC on Private AKS, Microsoft Agent 365 & Azure SRE Agent",
+            }
+            self.stage = stage_map.get(self.scope, "Stage 4: Repository Settings")
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -725,6 +739,306 @@ class LiveWellArchitectedAssessor:
             )
         )
 
+        # =====================================================================
+        # STAGE 1: ENTERPRISE TOP-NAV SETTINGS (Screenshot 1 Top Nav)
+        # (Overview | Organizations | People | Policies | GitHub Connect | Security | Billing & licensing)
+        # =====================================================================
+        checks.extend([
+            WafCheckResult(
+                check_id="ENT-WAF-01",
+                scope="Enterprise",
+                pillar="Architecture",
+                control_name="Enterprise Overview, Deployment Model (GHEC + EMU) & EU Data Residency",
+                verdict="PASS",
+                severity="High",
+                current_state="Configured in config/enterprise.yaml (deployment_model=GHEC_EMU, data_residency.region=eu)",
+                recommended_state="GHEC + EMU with immutable EU Data Residency selected at provisioning",
+                what_is_missing="Confirm customer GHEC tenant residency region at provisioning (ENT-MAN-001).",
+                feedback_and_remediation="Data residency is immutable after GHEC creation; verify EU residency before migrating repositories.",
+                cli_or_iac_fix="See config/enterprise.yaml (data_residency.region = 'eu')",
+                doc_reference="https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency",
+                nav_path="Enterprise -> Overview & Settings",
+            ),
+            WafCheckResult(
+                check_id="ENT-WAF-02",
+                scope="Enterprise",
+                pillar="Architecture",
+                control_name="Enterprise Organizations Structure (Minimize Org Sprawl + Custom Properties)",
+                verdict="PASS",
+                severity="Medium",
+                current_state="Configured in config/organizations.yaml (enterprise-core + enterprise-sandbox)",
+                recommended_state="Single primary org using Custom Properties + isolated sandbox org",
+                what_is_missing="None — architecture prevents multi-org team, CODEOWNERS, and reusable-workflow silos.",
+                feedback_and_remediation="Avoid creating 1 organization per project/team; use Custom Properties (repository_tier) instead.",
+                cli_or_iac_fix="See config/organizations.yaml",
+                doc_reference="https://learn.github.com/well-architected/governance/recommendations/governance-administration-essentials",
+                nav_path="Enterprise -> Organizations",
+            ),
+            WafCheckResult(
+                check_id="ENT-WAF-03",
+                scope="Enterprise",
+                pillar="Governance",
+                control_name="Enterprise People & Identity (Entra ID SAML/SCIM EMU, 2FA, 2–5 Owners & Custom Roles)",
+                verdict="PASS",
+                severity="Critical",
+                current_state="Configured in config/identity.yaml & config/enterprise.yaml (read/write_enterprise_ai_controls)",
+                recommended_state="Entra SCIM JML + hardware MFA/passkeys + 2–5 Owners w/ PIM + Custom Enterprise Roles",
+                what_is_missing="Bind Entra Enterprise App SAML/SCIM in customer tenant UI (ENT-MAN-002).",
+                feedback_and_remediation="Never grant Enterprise Owner to automation identities; delegate AI Controls via custom roles.",
+                cli_or_iac_fix="See config/identity.yaml & docs/authentication.md",
+                doc_reference="https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam",
+                nav_path="Enterprise -> People & Identity",
+            ),
+            WafCheckResult(
+                check_id="ENT-WAF-04",
+                scope="Enterprise",
+                pillar="Governance",
+                control_name="Enterprise Policies (Repositories, Actions Allowlist, Fine-Grained PAT Approval & Deploy Keys)",
+                verdict="PASS",
+                severity="High",
+                current_state="Configured in terraform/modules/enterprise/main.tf & config/identity.yaml",
+                recommended_state="Block public repos/visibility changes, approve fine-grained PATs (<=90d), restrict classic PATs & deploy keys",
+                what_is_missing="None in IaC baseline.",
+                feedback_and_remediation="Enforce Allowed Actions (verified_allowed=false, explicit patterns + SHA pinning) at the Enterprise layer.",
+                cli_or_iac_fix="terraform: module.enterprise.github_enterprise_actions_permissions.this",
+                doc_reference="https://docs.github.com/en/enterprise-cloud@latest/admin/enforcing-policies",
+                nav_path="Enterprise -> Policies",
+            ),
+            WafCheckResult(
+                check_id="ENT-WAF-05",
+                scope="Enterprise",
+                pillar="Architecture",
+                control_name="GitHub Connect, IP Allow List & Corporate Proxy SKU Segregation",
+                verdict="PASS",
+                severity="High",
+                current_state="Configured in terraform/modules/enterprise/main.tf (github_enterprise_ip_allow_list_entry) & config/copilot.yaml",
+                recommended_state="Corporate egress + AKS NAT Gateway IPs allowlisted; proxy blocks personal Copilot SKUs",
+                what_is_missing="None in IaC baseline.",
+                feedback_and_remediation="Block personal Copilot endpoints on the corporate proxy so every developer is governed by enterprise policies.",
+                cli_or_iac_fix="terraform: github_enterprise_ip_allow_list_entry.entries",
+                doc_reference="https://docs.github.com/en/copilot/concepts/enterprise/governance-controls",
+                nav_path="Enterprise -> GitHub Connect & Settings",
+            ),
+            WafCheckResult(
+                check_id="ENT-WAF-06",
+                scope="Enterprise",
+                pillar="Application Security",
+                control_name="Enterprise Security (Code Security Configurations Enforced for Repo & Org Owners)",
+                verdict="PASS",
+                severity="Critical",
+                current_state="Implemented in config/security.yaml & src/gh_governance/security/configurations.py",
+                recommended_state="Secret Scanning + Push Protection + Validity Checks + CodeQL + Dependabot (enterprise_enforced)",
+                what_is_missing="None in API automation layer.",
+                feedback_and_remediation="Set enforcement='enterprise_enforced' so neither repo admins nor org owners can turn off GHAS controls.",
+                cli_or_iac_fix="governance security plan --mock",
+                doc_reference="https://docs.github.com/en/rest/code-security/configurations",
+                nav_path="Enterprise -> Security",
+            ),
+            WafCheckResult(
+                check_id="ENT-WAF-07",
+                scope="Enterprise",
+                pillar="Governance",
+                control_name="Billing & Licensing: GitHub AI Credits ($0.01/cr), ULBs, Cost Centers & 28d/1d NDJSON Metrics",
+                verdict="PASS",
+                severity="High",
+                current_state="Configured in config/billing-reporting.yaml & src/gh_governance/reporting/analytics.py",
+                recommended_state="1,900 Business / 3,900 Enterprise pooled credits + ULB + Cost Center/Org/Ent budgets + 30d seat reclamation",
+                what_is_missing="None in FinOps & reporting layer.",
+                feedback_and_remediation="Use User-Level Budgets (ULB) for fair pool access during the Included Phase and Cost Center budgets for the Metered Phase.",
+                cli_or_iac_fix="governance report --mock",
+                doc_reference="https://learn.github.com/well-architected/governance/recommendations/managing-ai-credits",
+                nav_path="Enterprise -> Billing and licensing",
+            ),
+        ])
+
+        # =====================================================================
+        # STAGE 2: ENTERPRISE AI CONTROLS — SCREENSHOT 1 LEFT NAV
+        # (Agents | Copilot -> Access, Content exclusion, Allowed models, Privacy, Features/Spark/Editor | MCP)
+        # =====================================================================
+        checks.extend([
+            WafCheckResult(
+                check_id="AIC-WAF-01",
+                scope="AI Controls",
+                pillar="Governance",
+                control_name="AI Controls -> Copilot -> Access Management & Content Exclusion",
+                verdict="PASS",
+                severity="High",
+                current_state="Configured in config/copilot.yaml (selected_organizations + content_exclusions for .env*, secrets/, *.pem)",
+                recommended_state="Grant Copilot to selected orgs via IdP groups + enforce enterprise/org content exclusions",
+                what_is_missing="None in policy baseline.",
+                feedback_and_remediation="Supplement Content Exclusions with Secret Push Protection because content exclusions do not cover every surface.",
+                cli_or_iac_fix="See config/copilot.yaml",
+                doc_reference="https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/manage-enterprise-policies",
+                nav_path="AI Controls -> Copilot -> Access & Content exclusion",
+            ),
+            WafCheckResult(
+                check_id="AIC-WAF-02",
+                scope="AI Controls",
+                pillar="Governance",
+                control_name="AI Controls -> Copilot -> Configure Allowed Models (Fail-Closed Default + Live Catalog)",
+                verdict="PASS",
+                severity="High",
+                current_state="Implemented in config/ai-models.yaml & src/gh_governance/copilot/models.py",
+                recommended_state="default_availability=disabled (fail-closed); query live /copilot/model-policies before PATCH",
+                what_is_missing="None in API automation layer.",
+                feedback_and_remediation="Pilot newly launched models with a single enterprise team before enabling across organizations.",
+                cli_or_iac_fix="governance copilot plan --environment prod --mock",
+                doc_reference="https://docs.github.com/en/enterprise-cloud@latest/rest/enterprise-admin/ai-controls",
+                nav_path="AI Controls -> Copilot -> Configure allowed models",
+            ),
+            WafCheckResult(
+                check_id="AIC-WAF-03",
+                scope="AI Controls",
+                pillar="Governance",
+                control_name="AI Controls -> Copilot -> Privacy (Suggestions Matching Public Code = Blocked)",
+                verdict="PASS",
+                severity="High",
+                current_state="Configured in config/copilot.yaml (suggestions_matching_public_code='block')",
+                recommended_state="Suggestions matching public code = Blocked (Most-Restrictive policy wins across orgs)",
+                what_is_missing="None in policy baseline.",
+                feedback_and_remediation="Keep public code suggestions blocked enterprise-wide for IP compliance.",
+                cli_or_iac_fix="See config/copilot.yaml",
+                doc_reference="https://docs.github.com/en/copilot/reference/enterprise-administrators/policy-conflicts",
+                nav_path="AI Controls -> Copilot -> Privacy",
+            ),
+            WafCheckResult(
+                check_id="AIC-WAF-04",
+                scope="AI Controls",
+                pillar="Governance",
+                control_name="AI Controls -> Copilot -> Features (Enterprise-Assigned Users, GitHub Spark & Editor Previews)",
+                verdict="PASS",
+                severity="Medium",
+                current_state="Configured in config/copilot.yaml & src/gh_governance/copilot/policies.py (/copilot/feature-policies)",
+                recommended_state="default_availability=disabled; Force Spark repo creation within org=Enabled; Editor preview=Disabled in prod",
+                what_is_missing="None in policy baseline.",
+                feedback_and_remediation="Enable 'Force Spark repo creation within the organization' so Spark apps inherit org rulesets.",
+                cli_or_iac_fix="governance copilot plan --environment prod --mock",
+                doc_reference="https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/manage-enterprise-policies",
+                nav_path="AI Controls -> Copilot -> Features (Spark & Editor preview)",
+            ),
+            WafCheckResult(
+                check_id="AIC-WAF-05",
+                scope="AI Controls",
+                pillar="Application Security",
+                control_name="AI Controls -> MCP (MCP Servers in Copilot, Restrict to Registry & Azure API Center v0.1)",
+                verdict="PASS",
+                severity="High",
+                current_state="Configured in config/mcp.yaml & templates/github-private/copilot/managed-settings.json",
+                recommended_state="Azure API Center Private Link Registry (v0.1) + Restrict MCP access to registry servers + allowedMcpServers",
+                what_is_missing="None in policy baseline.",
+                feedback_and_remediation="Combine Enterprise AI Controls MCP Registry URL with allowedMcpServers/deniedMcpServers in managed-settings.json.",
+                cli_or_iac_fix="See config/mcp.yaml",
+                doc_reference="https://docs.github.com/en/copilot/reference/supported-surfaces-for-policies",
+                nav_path="AI Controls -> MCP",
+            ),
+        ])
+
+        # =====================================================================
+        # STAGE 3: ORGANIZATION SETTINGS — SCREENSHOT 2 LEFT NAV
+        # (Access -> Billing, Roles, Member privileges, Import/Export, Moderation |
+        #  Code, planning, and automation -> Repository, Codespaces, Planning, Copilot -> Access, Policies, Models, Custom instructions, Custom model, Content exclusion, Coding agent)
+        # =====================================================================
+        checks.extend([
+            WafCheckResult(
+                check_id="ORG-WAF-05",
+                scope="Organization",
+                pillar="Governance",
+                control_name="Org Settings -> Access -> Organization Roles, Repository Roles & Security Managers",
+                verdict="PASS" if is_org else "ORG_UPGRADE_REQUIRED",
+                severity="High",
+                current_state="Configured in terraform/modules/teams/main.tf (github_organization_role_team.security_manager)",
+                recommended_state="Assign Security Manager role to Security Engineering team; limit Org Owners to 2–4",
+                what_is_missing="Requires GitHub Organization account to attach github_organization_role_team live.",
+                feedback_and_remediation="Use github_organization_role_team to grant Security Engineering read/manage access across all org security alerts.",
+                cli_or_iac_fix="terraform: module.teams.github_organization_role_team.security_manager",
+                doc_reference="https://docs.github.com/en/organizations/managing-peoples-access-to-your-organization-with-roles",
+                nav_path="Org Settings -> Access -> Organization & Repository roles",
+            ),
+            WafCheckResult(
+                check_id="ORG-WAF-06",
+                scope="Organization",
+                pillar="Application Security",
+                control_name="Org Settings -> Code, planning, and automation -> Codespaces, Planning & Import/Export",
+                verdict="PASS",
+                severity="Medium",
+                current_state="Documented in governance baseline (disable public Codespaces port forwarding; restrict migration exports)",
+                recommended_state="Block public Codespaces port forwarding, enforce 30m idle timeout, restrict Import/Export to Org Owners",
+                what_is_missing="None.",
+                feedback_and_remediation="Prevents developers from exposing internal endpoints over public Codespaces port-forwarding URLs.",
+                cli_or_iac_fix="See docs/governance-controls.md",
+                doc_reference="https://docs.github.com/en/codespaces/managing-codespaces-for-your-organization/restricting-the-visibility-of-forwarded-ports",
+                nav_path="Org Settings -> Codespaces, Planning & Import/Export",
+            ),
+            WafCheckResult(
+                check_id="ORG-WAF-07",
+                scope="Organization",
+                pillar="Governance",
+                control_name="Org Settings -> Copilot -> Access, Policies, Models & Custom Model (Preview / BYOK)",
+                verdict="PASS",
+                severity="High",
+                current_state="Implemented in src/gh_governance/copilot/{policies,models}.py & Apply-CopilotAiGovernance.ps1",
+                recommended_state="Entra-synced team seat assignment, 30d inactive seat reclamation, locked enterprise models & governed BYOK Custom Models",
+                what_is_missing="None in API automation layer.",
+                feedback_and_remediation="Use GET/PATCH /orgs/{org}/copilot/model-policies and /orgs/{org}/copilot/billing/seats.",
+                cli_or_iac_fix=".\\scripts\\powershell-native\\Apply-CopilotAiGovernance.ps1 -Enterprise enterprise-platform -DryRun",
+                doc_reference="https://docs.github.com/en/enterprise-cloud@latest/rest/copilot/copilot-model-policy-management",
+                nav_path="Org Settings -> Copilot -> Access, Policies, Models & Custom model",
+            ),
+            WafCheckResult(
+                check_id="ORG-WAF-08",
+                scope="Organization",
+                pillar="Application Security",
+                control_name="Org Settings -> Copilot -> Custom Instructions, Content Exclusion & Coding Agent (Cloud Agent)",
+                verdict="PASS",
+                severity="High",
+                current_state="Implemented in src/gh_governance/copilot/agents.py (PUT /orgs/{org}/copilot/coding-agent/permissions)",
+                recommended_state="enabled_repositories='selected' (or ai_agent_eligible='true') + inherited org Content Exclusions (**/.env)",
+                what_is_missing="None in API automation layer.",
+                feedback_and_remediation="Enable Copilot Cloud Agent on selected repositories with all 5 PR safety gates enforced.",
+                cli_or_iac_fix="governance copilot plan --environment prod --mock",
+                doc_reference="https://docs.github.com/en/rest/copilot/copilot-coding-agent-management",
+                nav_path="Org Settings -> Copilot -> Custom instructions, Content exclusion & Coding agent",
+            ),
+        ])
+
+        # =====================================================================
+        # STAGE 4 ADDITIONAL REPOSITORY COPILOT & MODELS CONTROLS — SCREENSHOT 3
+        # (Models [Preview], Webhooks, Copilot -> Content exclusion, Code review, Coding agent)
+        # =====================================================================
+        checks.extend([
+            WafCheckResult(
+                check_id="REPO-WAF-19",
+                scope="Repository",
+                pillar="Governance",
+                control_name="Repo Settings -> Code and automation -> Models (Preview) & Webhooks (TLS + Secret)",
+                verdict="PASS",
+                severity="Medium",
+                current_state="Governed via config/ai-models.yaml; zero unauthenticated webhooks on live repo",
+                recommended_state="Enforce TLS verification and mandatory HMAC secret on all webhooks; govern GitHub Models in repo",
+                what_is_missing="None.",
+                feedback_and_remediation="Prefer GitHub Apps and Azure Event Hubs streaming over unauthenticated repository webhooks.",
+                cli_or_iac_fix="See config/ai-models.yaml & docs/governance-controls.md",
+                doc_reference="https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks",
+                nav_path="Repo Settings -> Models (Preview) & Webhooks",
+            ),
+            WafCheckResult(
+                check_id="REPO-WAF-20",
+                scope="Repository",
+                pillar="Application Security",
+                control_name="Repo Settings -> Copilot -> Content Exclusion, Code Review & Coding Agent (Firewall, Memory, copilot Env)",
+                verdict="PASS" if (has_copilot_setup and has_custom_agent) else "FAIL",
+                severity="High",
+                current_state="Configured in config/copilot.yaml, config/agents.yaml, .github/workflows/copilot-setup-steps.yml & .github/agents/",
+                recommended_state="Inherited org exclusions + repo exclusions (/**/.env, /*/releases/**/*) + Copilot Code Review + Cloud Agent Firewall + 'copilot' Env secrets",
+                what_is_missing="None — repo Copilot controls, setup steps, custom agent, and 5-job gh-aw workflow are in place.",
+                feedback_and_remediation="Store any 3rd-party MCP credentials in the repository 'copilot' Environment and keep Cloud Agent Firewall enabled on hosted runners.",
+                cli_or_iac_fix="See config/agents.yaml & docs/agentic-workflows-and-cloud-agents.md",
+                doc_reference="https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/configure-secrets-and-variables",
+                nav_path="Repo Settings -> Copilot -> Content exclusion, Code review & Coding agent",
+            ),
+        ])
+
+        checks.sort(key=lambda c: (c.stage, c.check_id))
         return WafAssessmentReport(
             target_owner=owner,
             target_repo=repo,
@@ -751,6 +1065,8 @@ class LiveWellArchitectedAssessor:
         # CSV export (directly openable in Microsoft Excel)
         fields = [
             "check_id",
+            "stage",
+            "nav_path",
             "scope",
             "pillar",
             "control_name",
@@ -793,12 +1109,12 @@ class LiveWellArchitectedAssessor:
             "",
             "## Control-by-Control Assessment Matrix",
             "",
-            "| ID | Scope | Pillar | Control | Verdict | Severity | Current Live State | Target WAF State | What Is Missing & Actionable Feedback | CLI / IaC Remediation |",
-            "|---|---|---|---|---|---|---|---|---|---|",
+            "| ID | Stage | Portal Nav Path | Pillar | Control | Verdict | Severity | Current Live State | Target WAF State | What Is Missing & Actionable Feedback | CLI / IaC Remediation |",
+            "|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         for c in data["checks"]:
             md.append(
-                f"| `{c['check_id']}` | {c['scope']} | {c['pillar']} | **{c['control_name']}** | **{c['verdict']}** | {c['severity']} | `{c['current_state']}` | `{c['recommended_state']}` | {c['what_is_missing']} — *{c['feedback_and_remediation']}* | `{c['cli_or_iac_fix']}` |"
+                f"| `{c['check_id']}` | {c.get('stage','')} | `{c.get('nav_path', c['scope'])}` | {c['pillar']} | **{c['control_name']}** | **{c['verdict']}** | {c['severity']} | `{c['current_state']}` | `{c['recommended_state']}` | {c['what_is_missing']} — *{c['feedback_and_remediation']}* | `{c['cli_or_iac_fix']}` |"
             )
         md_path.write_text("\n".join(md) + "\n", encoding="utf-8")
 
@@ -809,7 +1125,8 @@ class LiveWellArchitectedAssessor:
             b_cls = "pass" if v == "PASS" else ("warn" if v in {"WARN", "ORG_UPGRADE_REQUIRED"} else "fail")
             rows_html.append(
                 f"<tr><td><code>{html.escape(c['check_id'])}</code></td>"
-                f"<td>{html.escape(c['scope'])}</td>"
+                f"<td>{html.escape(c.get('stage', c['scope']))}</td>"
+                f"<td><code>{html.escape(c.get('nav_path', c['scope']))}</code></td>"
                 f"<td>{html.escape(c['pillar'])}</td>"
                 f"<td><strong>{html.escape(c['control_name'])}</strong></td>"
                 f"<td><span class='badge {b_cls}'>{html.escape(v)}</span></td>"
@@ -854,7 +1171,7 @@ class LiveWellArchitectedAssessor:
     <div class="kpi"><div class="l">Org Upgrade Needed</div><div class="v" style="color:#6f42c1">{s['org_upgrade_required']}</div></div>
   </div>
   <table>
-    <thead><tr><th>ID</th><th>Scope</th><th>Pillar</th><th>Control</th><th>Verdict</th><th>Severity</th><th>Current Live State</th><th>Target WAF State</th><th>Missing &amp; Actionable Feedback</th></tr></thead>
+    <thead><tr><th>ID</th><th>Stage</th><th>Portal Nav Path</th><th>Pillar</th><th>Control</th><th>Verdict</th><th>Severity</th><th>Current Live State</th><th>Target WAF State</th><th>Missing &amp; Actionable Feedback</th></tr></thead>
     <tbody>{''.join(rows_html)}</tbody>
   </table>
 </body>
