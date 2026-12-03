@@ -112,7 +112,11 @@ steps:
 """
 
     class CustomerClient:
+        def __init__(self) -> None:
+            self.calls: list[str] = []
+
         def get(self, endpoint: str):
+            self.calls.append(endpoint)
             if endpoint == "/users/octo":
                 return {"type": "Organization"}
             if endpoint == "/orgs/octo":
@@ -214,6 +218,7 @@ steps:
             return {}
 
         def get_paginated(self, endpoint: str):
+            self.calls.append(endpoint)
             if endpoint == "/enterprises/octo-enterprise/organizations":
                 return [{"login": "octo"}]
             if endpoint == "/enterprises/octo-enterprise/admins":
@@ -222,7 +227,8 @@ steps:
                 return [{"login": "admin1"}, {"login": "admin2"}]
             return []
 
-    assessor = LiveWellArchitectedAssessor(client=CustomerClient(), repo_root=tmp_path)
+    customer_client = CustomerClient()
+    assessor = LiveWellArchitectedAssessor(client=customer_client, repo_root=tmp_path)
     report = assessor.assess(
         enterprise="octo-enterprise",
         owner="octo",
@@ -235,6 +241,14 @@ steps:
     assert all(check.verdict != "CONFIG_READY" for check in report.checks)
     assert all(check.evidence_source != "local_configuration" for check in report.checks)
     assert report.summary["not_assessed"] > 0
+    assert not any("/git/trees/" in endpoint for endpoint in customer_client.calls)
+    assert not any("/git/blobs/" in endpoint for endpoint in customer_client.calls)
+    out_of_scope_checks = {
+        check.check_id
+        for check in report.checks
+        if check.evidence_source == "out_of_scope_code_analysis"
+    }
+    assert {"REPO-WAF-16", "REPO-WAF-20", "ORG-WAF-09", "AI-WAF-02"} <= out_of_scope_checks
 
     organization_only_report = assessor.assess(
         enterprise="octo-enterprise",
@@ -248,6 +262,7 @@ steps:
     assert organization_only_report.target_repo == ""
     assert repository_checks
     assert all(check.verdict == "NOT_ASSESSED" for check in repository_checks)
-    assert all(
-        check.evidence_source == "scope_not_selected" for check in repository_checks
-    )
+    repository_sources = {check.evidence_source for check in repository_checks}
+    assert repository_sources <= {"scope_not_selected", "out_of_scope_code_analysis"}
+    assert "scope_not_selected" in repository_sources
+    assert "out_of_scope_code_analysis" in repository_sources

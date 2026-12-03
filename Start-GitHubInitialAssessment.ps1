@@ -320,12 +320,35 @@ if (-not $OfflineMock) {
 
     $userObj = Invoke-RestMethod -Method Get -Uri "https://api.github.com/user" -Headers $headers -TimeoutSec 15
     $activeAccount = $userObj.login
-    $membershipsResp = Invoke-RestMethod -Method Get -Uri "https://api.github.com/user/memberships/orgs?state=active&per_page=100" -Headers $headers -TimeoutSec 30
-    $adminOrganizations = @(
-        $membershipsResp |
-            Where-Object { $_.role -eq 'admin' -and $_.state -eq 'active' } |
-            ForEach-Object { $_.organization.login }
-    )
+    $adminOrganizations = @()
+    $organizationQuery = @'
+query {
+  viewer {
+    organizations(first: 100) {
+      nodes {
+        login
+        viewerCanAdminister
+      }
+    }
+  }
+}
+'@
+    $organizationJson = (& gh api graphql -f query=$organizationQuery 2>$null) -join "`n"
+    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($organizationJson)) {
+        $organizationResult = $organizationJson | ConvertFrom-Json
+        $adminOrganizations = @(
+            $organizationResult.data.viewer.organizations.nodes |
+                Where-Object { $_.viewerCanAdminister -eq $true } |
+                ForEach-Object { $_.login }
+        )
+    } else {
+        $membershipsResp = Invoke-RestMethod -Method Get -Uri "https://api.github.com/user/memberships/orgs?state=active&per_page=100" -Headers $headers -TimeoutSec 30
+        $adminOrganizations = @(
+            $membershipsResp |
+                Where-Object { $_.role -eq 'admin' -and $_.state -eq 'active' } |
+                ForEach-Object { $_.organization.login }
+        )
+    }
 
     $userReposResp = Invoke-RestMethod -Method Get -Uri "https://api.github.com/user/repos?affiliation=owner,organization_member,collaborator&visibility=all&per_page=100&sort=updated" -Headers $headers -TimeoutSec 30
     $adminRepositories = @($userReposResp | Where-Object { $_.permissions.admin -eq $true })
@@ -432,10 +455,36 @@ query {
     }
 
     if (-not $SkipRepositoryAssessment) {
-        $repositoryCandidates = @(
-            $adminRepositories |
-                Where-Object { $_.owner.login -eq $Owner }
-        )
+        $repositoryCandidates = @()
+        if ($adminOrganizations -contains $Owner) {
+            $organizationRepositoriesQuery = @'
+query($login: String!) {
+  organization(login: $login) {
+    repositories(first: 100, orderBy: {field: UPDATED_AT, direction: DESC}) {
+      nodes {
+        name
+        viewerPermission
+        isArchived
+      }
+    }
+  }
+}
+'@
+            $organizationRepositoriesJson = (
+                & gh api graphql -f query=$organizationRepositoriesQuery -F "login=$Owner" 2>$null
+            ) -join "`n"
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($organizationRepositoriesJson)) {
+                $organizationRepositoriesResult = $organizationRepositoriesJson | ConvertFrom-Json
+                $repositoryCandidates = @(
+                    $organizationRepositoriesResult.data.organization.repositories.nodes
+                )
+            }
+        } else {
+            $repositoryCandidates = @(
+                $adminRepositories |
+                    Where-Object { $_.owner.login -eq $Owner }
+            )
+        }
         if ($repositoryCandidates.Count -eq 0) {
             try {
                 $ownerMetadata = Invoke-RestMethod -Method Get -Uri "https://api.github.com/users/$Owner" -Headers $headers -TimeoutSec 15
@@ -451,12 +500,14 @@ query {
                 $repositoryCandidates = @()
             }
         }
+        Write-Host ("  [OK] Repository choices scoped to '{0}': {1}" -f $Owner, $repositoryCandidates.Count) -ForegroundColor Green
 
         if ([string]::IsNullOrWhiteSpace($Repo) -and $isInteractiveSession) {
             Write-Host "`n  Optional Repository assessment under '$Owner':" -ForegroundColor Cyan
             Write-Host "    [0] Skip repository assessment" -ForegroundColor Yellow
             for ($j = 0; $j -lt $repositoryCandidates.Count; $j++) {
-                Write-Host ("    [{0}] {1}" -f ($j + 1), $repositoryCandidates[$j].name) -ForegroundColor White
+                $archiveTag = if ($repositoryCandidates[$j].isArchived) { ' (archived)' } else { '' }
+                Write-Host ("    [{0}] {1}{2}" -f ($j + 1), $repositoryCandidates[$j].name, $archiveTag) -ForegroundColor White
             }
             $repoChoice = Read-Host "  ? Select [0-$($repositoryCandidates.Count)] [Press Enter to skip]"
             if ([string]::IsNullOrWhiteSpace($repoChoice) -or $repoChoice -eq '0') {
@@ -555,18 +606,16 @@ Show-AssessmentStageGate `
         'Check whether Copilot model availability is fail-closed by default.'
         'Collect Enterprise Copilot feature-policy evidence.'
         'Verify the Enterprise custom-agent source binding.'
-        'Inspect the live .github-private repository for managed settings and APM policy.'
-        'Separate unsupported MCP, privacy, and content-exclusion evidence as NOT_ASSESSED.'
+        'Separate MCP, privacy, content-exclusion, and repository-content checks as NOT_ASSESSED when no settings API exists.'
     ) `
     -Evidence @(
         'GET /enterprises/{enterprise}/copilot/model-policies'
         'GET /enterprises/{enterprise}/copilot/feature-policies'
         'GET /enterprises/{enterprise}/copilot/custom-agents/source'
-        'GET /repos/{org}/.github-private/git/trees/{branch}?recursive=1'
     ) `
     -Files @(
         'src/gh_governance/governance/waf_assessor.py'
-        'Customer Organization .github-private repository through GitHub API only'
+        'No .github-private or source-code content is read by this settings assessment'
     )
 
 Show-AssessmentStageGate `
@@ -577,7 +626,7 @@ Show-AssessmentStageGate `
         'Inspect repository custom-property schema and active Organization rulesets.'
         'Count Organization owners and review Actions defaults.'
         'Inspect Organization Copilot billing, model policy, and coding-agent permissions.'
-        'Inspect Organization code-security configurations and the live .github-private policy bundle.'
+        'Inspect Organization code-security configurations.'
     ) `
     -Evidence @(
         'GET /orgs/{org}'
@@ -600,18 +649,16 @@ Show-AssessmentStageGate `
         $(if ($Repo) { "Review visibility, default branch, merge strategy, wiki, and branch cleanup for $Owner/$Repo." } else { 'Repository assessment was skipped; all Repository controls will be NOT_ASSESSED.' })
         'Inspect repository rulesets, Actions token defaults, environments, and SHA-pinning enforcement.'
         'Inspect secret scanning, push protection, validity checks, and Dependabot security updates.'
-        'Inspect live CODEOWNERS, Copilot setup, custom agents, and optional GitOps policy files.'
         'Inspect live webhook TLS posture without reading secrets.'
     ) `
     -Evidence @(
         $(if ($Repo) { 'GET /repos/{owner}/{repo}' } else { 'No repository API calls will be made.' })
         $(if ($Repo) { 'GET /repos/{owner}/{repo}/rulesets and /actions/permissions*' } else { 'Repository scope_not_selected evidence marker' })
         $(if ($Repo) { 'GET /repos/{owner}/{repo}/environments and /hooks' } else { 'Repository controls remain NOT_ASSESSED' })
-        $(if ($Repo) { 'GET /repos/{owner}/{repo}/git/trees/{branch}?recursive=1 and workflow blobs' } else { 'No local checkout fallback' })
     ) `
     -Files @(
         'src/gh_governance/governance/waf_assessor.py'
-        $(if ($Repo) { 'Selected customer repository through GitHub APIs only' } else { 'No repository files are read' })
+        $(if ($Repo) { 'Selected customer repository settings APIs only; no source files are read' } else { 'No repository APIs or files are read' })
     )
 
 Show-AssessmentStageGate `

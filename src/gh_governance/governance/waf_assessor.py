@@ -14,11 +14,9 @@ Produces:
 
 from __future__ import annotations
 
-import base64
 import csv
 import html
 import json
-import re
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -225,7 +223,6 @@ class LiveWellArchitectedAssessor:
         actions_perm: Dict[str, Any] = {}
         workflow_perm: Dict[str, Any] = {}
         envs: List[str] = []
-        tree_items: List[Dict[str, Any]] = []
         remote_paths: set[str] = set()
         workflow_files: List[Dict[str, str]] = []
         repo_hooks: List[Dict[str, Any]] = []
@@ -250,43 +247,6 @@ class LiveWellArchitectedAssessor:
                 for e in (envs_resp.get("environments") or [])
                 if isinstance(e, dict)
             ]
-
-            default_branch = repo_data.get("default_branch", "main")
-            tree_resp = self._safe_get(
-                f"/repos/{owner}/{repo}/git/trees/{default_branch}?recursive=1", {}
-            )
-            tree_items = [
-                item for item in (tree_resp.get("tree") or []) if isinstance(item, dict)
-            ]
-            remote_paths = {
-                item.get("path", "") for item in tree_items if item.get("path")
-            }
-            for item in tree_items:
-                path = str(item.get("path") or "")
-                sha = str(item.get("sha") or "")
-                if not (
-                    path.startswith(".github/workflows/")
-                    and path.lower().endswith((".yml", ".yaml"))
-                    and sha
-                ):
-                    continue
-                blob = self._safe_get(f"/repos/{owner}/{repo}/git/blobs/{sha}", {})
-                encoded = blob.get("content") if isinstance(blob, dict) else None
-                if not encoded:
-                    continue
-                try:
-                    content = base64.b64decode(
-                        str(encoded).replace("\n", "")
-                    ).decode("utf-8")
-                except (ValueError, UnicodeDecodeError):
-                    self.collection_errors.append(
-                        {
-                            "endpoint": f"/repos/{owner}/{repo}/git/blobs/{sha}",
-                            "error": f"Unable to decode workflow content for {path}.",
-                        }
-                    )
-                    continue
-                workflow_files.append({"path": path, "content": content})
 
             repo_hooks = self._safe_get(f"/repos/{owner}/{repo}/hooks", [])
             repo_runners = self._safe_get(
@@ -322,16 +282,7 @@ class LiveWellArchitectedAssessor:
             if owner_type == "Organization"
             else []
         )
-        org_gh_priv = (
-            self._safe_get(f"/repos/{owner}/.github-private/git/trees/main?recursive=1", {})
-            if owner_type == "Organization"
-            else {}
-        )
-        org_gh_priv_paths = {
-            item.get("path", "")
-            for item in (org_gh_priv.get("tree") or [])
-            if isinstance(item, dict) and item.get("path")
-        }
+        org_gh_priv_paths: set[str] = set()
 
         enterprise_data: Dict[str, Any] = {}
         if enterprise:
@@ -513,29 +464,6 @@ class LiveWellArchitectedAssessor:
         ) and _has_org_private_file(
             "policies/mandatory-files.yml",
         )
-
-        workflow_files = snap.get("workflow_files") or []
-        workflow_uses = [
-            reference
-            for workflow in workflow_files
-            for reference in re.findall(
-                r"(?m)^\s*uses:\s*[^@\s]+@([^\s#]+)",
-                str(workflow.get("content") or ""),
-            )
-        ]
-        all_uses_sha_pinned = bool(workflow_uses) and all(
-            re.fullmatch(r"[0-9a-fA-F]{40}", reference) is not None
-            for reference in workflow_uses
-        )
-        checkout_workflows = [
-            str(workflow.get("content") or "")
-            for workflow in workflow_files
-            if "actions/checkout@" in str(workflow.get("content") or "")
-        ]
-        checkout_credentials_disabled = all(
-            "persist-credentials: false" in content for content in checkout_workflows
-        )
-        all_wf_sha_pinned = bool(workflow_files) and all_uses_sha_pinned and checkout_credentials_disabled
 
         checks: List[WafCheckResult] = []
 
@@ -783,17 +711,13 @@ class LiveWellArchitectedAssessor:
                 check_id="REPO-WAF-14",
                 scope="Repository",
                 pillar="Application Security",
-                control_name="Actions Full Commit SHA Pinning Policy & Workflow Files",
-                verdict=(
-                    "PASS"
-                    if sha_pin_setting and all_wf_sha_pinned
-                    else ("WARN" if all_wf_sha_pinned else "FAIL")
-                ),
+                control_name="Actions Full Commit SHA Pinning Policy",
+                verdict="PASS" if sha_pin_setting else "FAIL",
                 severity="High",
-                current_state=f"repo_api_sha_pinning_required={str(sha_pin_setting).lower()} (live_workflow_files={len(workflow_files)}, all_uses_sha_pinned={str(all_uses_sha_pinned).lower()}, checkout_persist_credentials_false={str(checkout_credentials_disabled).lower()})",
-                recommended_state="sha_pinning_required=true enforced at repo/org API level + 40-char SHAs in YAML",
-                what_is_missing="Enable the repository/API SHA-pinning policy and ensure every live workflow action reference is pinned to a 40-character commit SHA.",
-                feedback_and_remediation="Turn on sha_pinning_required=true via the Actions Permissions API so no future unpinned @vX tag can be introduced.",
+                current_state=f"repo_api_sha_pinning_required={str(sha_pin_setting).lower()}",
+                recommended_state="sha_pinning_required=true enforced at repository, organization, or enterprise scope",
+                what_is_missing="Enable the repository/API SHA-pinning policy." if not sha_pin_setting else "None — SHA pinning is enforced by repository settings.",
+                feedback_and_remediation="Turn on sha_pinning_required=true via the Actions Permissions API. Workflow source analysis is intentionally outside this settings assessment.",
                 cli_or_iac_fix=f"gh api -X PUT /repos/{owner}/{repo}/actions/permissions -F enabled=true -f allowed_actions=all -F sha_pinning_required=true",
                 doc_reference="https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions",
             )
@@ -1635,14 +1559,14 @@ class LiveWellArchitectedAssessor:
                     source_bound = bool(custom_agent_source)
                     _set_live_result(
                         "AI-WAF-01",
-                        "PASS" if source_bound and has_managed_settings else "FAIL",
-                        f"custom_agent_source_bound={source_bound}, live_managed_settings_present={has_managed_settings}",
+                        "PASS" if source_bound else "FAIL",
+                        f"custom_agent_source_bound={source_bound}",
                         (
-                            "None — enterprise custom-agent source is bound and managed settings exist in the live .github-private repository."
-                            if source_bound and has_managed_settings
-                            else "Bind the enterprise custom-agent source and add copilot/managed-settings.json to the live .github-private repository."
+                            "None — the Enterprise custom-agent source is bound."
+                            if source_bound
+                            else "Bind an Enterprise custom-agent source organization."
                         ),
-                        evidence_source="live_api_and_repository",
+                        evidence_source="live_github_api",
                     )
 
             if is_org:
@@ -1742,6 +1666,24 @@ class LiveWellArchitectedAssessor:
                     )
                     check.evidence_source = "scope_not_selected"
 
+        code_analysis_check_ids = {
+            "AI-WAF-02",
+            "ORG-WAF-09",
+            "REPO-WAF-16",
+            "REPO-WAF-17",
+            "REPO-WAF-18",
+            "REPO-WAF-20",
+            "REPO-WAF-21",
+            "REPO-WAF-22",
+            "REPO-WAF-23",
+        }
+        for check_id in code_analysis_check_ids:
+            check = check_by_id[check_id]
+            check.verdict = "NOT_ASSESSED"
+            check.current_state = "Not assessed: repository content and code analysis are outside this settings assessment."
+            check.what_is_missing = "Use a separate repository-content or policy-as-code review when required."
+            check.evidence_source = "out_of_scope_code_analysis"
+
         endpoint_dependencies = {
             f"/enterprises/{enterprise}/organizations": {"ENT-WAF-02"},
             f"/enterprises/{enterprise}/admins": {"ENT-WAF-03"},
@@ -1757,20 +1699,6 @@ class LiveWellArchitectedAssessor:
             f"/repos/{owner}/{repo}/actions/permissions/workflow": {"REPO-WAF-13"},
             f"/repos/{owner}/{repo}/environments": {"REPO-WAF-15"},
             f"/repos/{owner}/{repo}/hooks": {"REPO-WAF-19"},
-            f"/repos/{owner}/{repo}/git/blobs/": {"REPO-WAF-14"},
-            f"/repos/{owner}/{repo}/git/trees/": {
-                "REPO-WAF-16",
-                "REPO-WAF-17",
-                "REPO-WAF-18",
-                "REPO-WAF-20",
-                "REPO-WAF-21",
-                "REPO-WAF-22",
-                "REPO-WAF-23",
-                "AI-WAF-01",
-                "AI-WAF-02",
-                "ARC-WAF-01",
-                "OBS-WAF-01",
-            },
             f"/orgs/{owner}": {"ORG-WAF-01", "ORG-WAF-02"},
             f"/orgs/{owner}/properties/schema": {"ORG-WAF-03"},
             f"/orgs/{owner}/rulesets": {"ORG-WAF-04"},
@@ -1778,11 +1706,6 @@ class LiveWellArchitectedAssessor:
             f"/orgs/{owner}/copilot/model-policies": {"ORG-WAF-07"},
             f"/orgs/{owner}/copilot/billing": {"ORG-WAF-07"},
             f"/orgs/{owner}/copilot/coding-agent/permissions": {"ORG-WAF-08"},
-            f"/repos/{owner}/.github-private/git/trees/": {
-                "AI-WAF-01",
-                "AI-WAF-02",
-                "ORG-WAF-09",
-            },
         }
         check_by_id = {check.check_id: check for check in checks}
         for failed_endpoint, error in failed_endpoints.items():
