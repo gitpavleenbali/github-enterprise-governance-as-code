@@ -37,6 +37,11 @@ override.tf.json
 out/
 reports/
 docs/assessment/history/
+docs/assessment/well-architected-assessment-20*.xlsx
+docs/assessment/well-architected-assessment-20*.csv
+~$*.xlsx
+~$*.docx
+~$*.pptx
 .playwright-mcp/
 *.tmp
 .DS_Store

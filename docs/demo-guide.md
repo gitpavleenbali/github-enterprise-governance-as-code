@@ -1,6 +1,6 @@
 # Step-by-Step Assessment & Live Demo Execution Guide (`docs/demo-guide.md`)
 
-This guide walks **Enterprise Owners, Organization Owners, Platform Engineers, and Security Architects** through running the **Self-Guiding 6-Stage Initial Assessment Wizard (`Start-GitHubInitialAssessment.ps1`)** against **your own GitHub account, Organization, Enterprise, and Repositories**, followed by step-by-step execution commands for each of the **7 Architecture & Implementation Modules**.
+This guide walks **Enterprise Owners, Organization Owners, Platform Engineers, and Security Architects** through running the **Self-Guiding 3-Stage Live GitHub Settings Audit Wizard (`Start-GitHubInitialAssessment.ps1`)** against **your own GitHub Enterprise, Organization, and (optional) Repository settings**, followed by step-by-step execution commands for each of the **7 Architecture & Implementation Modules**.
 
 ---
 
@@ -16,13 +16,14 @@ cd github-enterprise-governance-as-code
 
 ### Step 2: Launch the Self-Guiding Assessment Wizard for Your Account
 ```powershell
-# Launch the wizard (checks dependencies, reuses an existing GitHub CLI session or opens Browser Sign-In if needed, and lets you select your Org & Repo)
-.\Start-GitHubInitialAssessment.ps1 -InteractiveLogin -OpenHtmlReport
+# Recommended: checks dependencies, reuses your existing GitHub CLI session (or opens browser OAuth if not signed in),
+# walks through Enterprise -> Organization -> optional Repository settings, and opens the HTML scorecard:
+.\Start-GitHubInitialAssessment.ps1
 ```
 
-*(If you are already signed into `gh` CLI and want to jump straight to the interactive Org/Repo selector without reopening the browser login prompt, simply run:)*
+*(You can also pass `-InteractiveLogin -OpenHtmlReport` explicitly — both commands reuse an active `gh` login and only open browser sign-in if you are not yet authenticated:)*
 ```powershell
-.\Start-GitHubInitialAssessment.ps1
+.\Start-GitHubInitialAssessment.ps1 -InteractiveLogin -OpenHtmlReport
 ```
 
 *(Or, if you want to target a specific Enterprise, Organization, and Repository directly on the command line:)*
