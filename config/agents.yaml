@@ -71,5 +71,54 @@ agentic_workflows:
     - "ci-failure-triage-and-remediation-pr"
     - "dependabot-and-codeql-autofix-pr"
     - "documentation-sync-pr"
+    - "well-architected-governance-assessment-scan"
   require_human_merge_approval: true
   agent_merge_policy: "disabled_on_tier1"  # Allow only on Tier 2/3 with branch rulesets active
+
+# Microsoft Agent 365 Unified Observability & Purview / Defender Integration
+microsoft_agent_365:
+  enabled: true
+  m365_admin_center_agent_registry: true
+  agent_map_topology_enabled: true
+  entra_agent_access_packages_enabled: true
+  opentelemetry_distro_enabled: true
+  purview_integration:
+    dspm_for_ai_enabled: true
+    audit_record_types:
+      - "AIInvokeAgent"
+      - "AIExecuteTool"
+      - "AIInferenceCall"
+    honor_sensitivity_labels: true
+    dlp_for_agent_interactions: true
+    insider_risk_management_for_agents: true
+  defender_integration:
+    cloud_app_events_hunting_enabled: true
+    monitored_action_types:
+      - "InvokeAgent"
+      - "InferenceCall"
+      - "ExecuteToolBySDK"
+
+# Azure SRE Agent (Incident Correlation, Azure Monitor/AKS Diagnostics & Governed GitHub PRs)
+azure_sre_agent:
+  enabled: true
+  deployment_region: "swedencentral"  # Supported: swedencentral | eastus2 | australiaeast
+  run_mode: "review"                  # reader | review (requires human SRE Admin approval) | autonomous
+  github_integration:
+    auth_method: "byo_github_app"     # Required for GitHub Enterprise Cloud
+    connection_modes:
+      - "code_access"                 # Source code, IaC, and deployment correlation
+      - "github_connector"            # Issues, PRs, and GitHub Actions workflow triggers
+      - "github_mcp"                  # Governed GitHub MCP tool catalog with approval gates
+  connected_telemetry_sources:
+    - "azure_monitor_alerts"
+    - "application_insights"
+    - "log_analytics_workspace"
+    - "aks_arc_runner_clusters"
+    - "servicenow_incidents"
+  audit_correlation_fields:
+    - "gen_ai.agent.id"
+    - "gen_ai.agent.name"
+    - "TraceId"
+    - "SpanId"
+    - "ThreadId"
+    - "CorrelationId"

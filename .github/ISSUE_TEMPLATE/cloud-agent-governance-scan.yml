@@ -1,0 +1,42 @@
+name: "Cloud Agent: Well-Architected Org & Repo Governance Assessment"
+description: "Assign to @copilot or @governance-assessment-agent to scan Organization & Repository settings and return verdicts and remediation feedback."
+title: "[Governance Assessment]: Scan Org & Repo settings against GitHub Well-Architected Framework"
+labels: ["governance", "well-architected", "copilot-cloud-agent"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### GitHub Copilot Cloud Agent — Well-Architected Assessment Request
+        Assign this issue to **`@copilot`** (or select **`governance-assessment-agent`**) to run the automated Well-Architected & Microsoft Zero Trust assessment scan.
+  - type: input
+    id: target_owner
+    attributes:
+      label: "Target GitHub Organization or User Login"
+      value: "gitpavleenbali"
+    validations:
+      required: true
+  - type: input
+    id: target_repo
+    attributes:
+      label: "Target Repository Name"
+      value: "github-enterprise-governance-as-code"
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: "Assessment Scope"
+      options:
+        - "Full Stack (Repo + Org + Copilot AI Controls + ARC/AKS + Agent 365 & Azure SRE Agent)"
+        - "Repository Settings & Rulesets Only"
+        - "Organization & Copilot AI Governance Only"
+      default: 0
+  - type: textarea
+    id: instructions
+    attributes:
+      label: "Agent Task Instructions"
+      value: |
+        Run `governance waf-assess --owner gitpavleenbali --repo github-enterprise-governance-as-code --out-dir docs/assessment` and summarize:
+        1. Executive Verdict Scorecard (`PASS`, `WARN`, `FAIL`, `ORG_UPGRADE_REQUIRED`)
+        2. What is missing on the repository and organization settings compared to the GitHub Well-Architected Framework
+        3. Actionable remediation commands (`gh api`, PowerShell, Terraform, or Bicep)

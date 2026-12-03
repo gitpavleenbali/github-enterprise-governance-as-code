@@ -9,7 +9,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('validate', 'discover', 'assess', 'plan', 'copilot', 'security', 'compliance', 'drift', 'report', 'permissions')]
+    [ValidateSet('validate', 'discover', 'assess', 'plan', 'copilot', 'security', 'compliance', 'drift', 'report', 'permissions', 'waf-assess')]
     [string]$Command,
 
     [ValidateSet('plan', 'apply', 'scan')]

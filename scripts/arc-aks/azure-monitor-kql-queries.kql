@@ -44,6 +44,27 @@ InsightsMetrics
 // 5. Correlating Copilot Cloud Agent PRs with Human Review & Environment Deployment
 GitHubAudit_CL
 | where TimeGenerated > ago(14d)
-| where actor_s contains "copilot" or action_s in ("environment.create_deployment_branch_policy", "workflows.approve_workflow_run", "pull_request.merge")
-| project TimeGenerated, actor_s, action_s, org_s, repo_s
+| where actor_s contains "copilot" or actor_is_agent_b == true or action_s in ("environment.create_deployment_branch_policy", "workflows.approve_workflow_run", "pull_request.merge")
+| project TimeGenerated, actor_s, actor_is_agent_b, user_s, agent_session_id_s, action_s, org_s, repo_s
+| sort by TimeGenerated desc
+
+// 6. Microsoft Agent 365 Observability — Defender XDR Advanced Hunting (CloudAppEvents)
+// Reference: https://learn.microsoft.com/microsoft-agent-365/developer/microsoft-opentelemetry
+CloudAppEvents
+| where Timestamp > ago(7d)
+| where ActionType in ("InvokeAgent", "InferenceCall", "ExecuteToolBySDK")
+| project Timestamp, AccountDisplayName, Application, ActionType, RawEventData
+| sort by Timestamp desc
+
+// 7. Azure SRE Agent — OpenTelemetry Action Audit & Incident-to-GitHub Deployment Correlation
+// Reference: https://learn.microsoft.com/azure/sre-agent/audit-agent-actions
+AppEvents
+| where TimeGenerated > ago(7d)
+| where tostring(Properties["gen_ai.agent.name"]) != ""
+| extend AgentId = tostring(Properties["gen_ai.agent.id"]),
+         AgentName = tostring(Properties["gen_ai.agent.name"]),
+         TraceId = tostring(Properties["TraceId"]),
+         ThreadId = tostring(Properties["ThreadId"]),
+         CorrelationId = tostring(Properties["CorrelationId"])
+| project TimeGenerated, AgentName, AgentId, Name, TraceId, ThreadId, CorrelationId, Properties
 | sort by TimeGenerated desc

@@ -76,3 +76,25 @@ def test_cli_end_to_end_commands(repo_root, tmp_path, capsys):
 
     # Production safety gate: must refuse live prod apply without --confirm-prod
     assert cli.main(["--config-dir", cfg, "copilot", "apply", "--environment", "prod"]) == 3
+
+    # Live/snapshot Well-Architected Assessment CLI command
+    assert (
+        cli.main(
+            [
+                "--config-dir",
+                cfg,
+                "waf-assess",
+                "--owner",
+                "gitpavleenbali",
+                "--repo",
+                "github-enterprise-governance-as-code",
+                "--mock",
+                "--out-dir",
+                str(tmp_path / "waf"),
+            ]
+        )
+        == 0
+    )
+    assert (tmp_path / "waf" / "well-architected-assessment.md").exists()
+    assert (tmp_path / "waf" / "well-architected-assessment.csv").exists()
+    assert (tmp_path / "waf" / "well-architected-assessment.html").exists()

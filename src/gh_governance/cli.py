@@ -34,6 +34,7 @@ from gh_governance.governance import (
     ComplianceEngine,
     DiscoveryEngine,
     DriftDetector,
+    LiveWellArchitectedAssessor,
     assess_inventory,
 )
 from gh_governance.reporting import AnalyticsReporter, export_compliance_reports
@@ -122,6 +123,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     # permissions
     sub.add_parser("permissions", help="Print minimum GitHub App / PAT permissions matrix")
+
+    # waf-assess (Live GitHub Well-Architected Assessment against gitpavleenbali or any org/repo)
+    p_waf = sub.add_parser(
+        "waf-assess",
+        help="Run GitHub Well-Architected & Microsoft Zero Trust assessment with verdicts and feedback",
+    )
+    p_waf.add_argument("--owner", default="gitpavleenbali", help="GitHub Organization or User login")
+    p_waf.add_argument(
+        "--repo",
+        default="github-enterprise-governance-as-code",
+        help="Target repository name",
+    )
+    p_waf.add_argument("--out-dir", default="docs/assessment", help="Output directory for MD/JSON/CSV/HTML")
+    p_waf.add_argument("--mock", action="store_true", help="Use offline snapshot instead of live GitHub API")
 
     return parser
 
@@ -310,6 +325,29 @@ def main(argv: Optional[List[str]] = None) -> int:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
         print(json.dumps({"out_file": str(out_path), "snapshot": snapshot}, indent=2))
+        return 0
+
+    if args.command == "waf-assess":
+        client = None
+        if not args.mock:
+            try:
+                client = _build_client(dry_run=True, mock=False)
+            except PermissionError:
+                client = None
+        assessor = LiveWellArchitectedAssessor(client=client, repo_root=Path(args.config_dir).resolve().parent)
+        report = assessor.assess(owner=args.owner, repo=args.repo, use_mock=args.mock or (client is None))
+        paths = LiveWellArchitectedAssessor.export_reports(report, args.out_dir)
+        print(
+            json.dumps(
+                {
+                    "target": f"{args.owner}/{args.repo}",
+                    "mode": report.mode,
+                    "summary": report.summary,
+                    "outputs": {k: str(v) for k, v in paths.items()},
+                },
+                indent=2,
+            )
+        )
         return 0
 
     return 1
