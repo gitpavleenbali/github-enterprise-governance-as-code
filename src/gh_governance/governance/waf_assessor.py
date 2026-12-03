@@ -2473,11 +2473,20 @@ class LiveWellArchitectedAssessor:
             "cli_or_iac_fix",
             "doc_reference",
         ]
-        with csv_path.open("w", newline="", encoding="utf-8-sig") as fh:
-            writer = csv.DictWriter(fh, fieldnames=fields)
-            writer.writeheader()
-            for row in data["checks"]:
-                writer.writerow({k: row.get(k, "") for k in fields})
+        stamp_suffix = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+        try:
+            with csv_path.open("w", newline="", encoding="utf-8-sig") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fields)
+                writer.writeheader()
+                for row in data["checks"]:
+                    writer.writerow({k: row.get(k, "") for k in fields})
+        except PermissionError:
+            csv_path = out / f"well-architected-assessment-{stamp_suffix}.csv"
+            with csv_path.open("w", newline="", encoding="utf-8-sig") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fields)
+                writer.writeheader()
+                for row in data["checks"]:
+                    writer.writerow({k: row.get(k, "") for k in fields})
 
         # Prefilled Excel workbook with editable reviewer-tracking columns.
         workbook = Workbook()
@@ -2611,7 +2620,12 @@ class LiveWellArchitectedAssessor:
         errors_sheet.column_dimensions["B"].width = 100
         errors_sheet.freeze_panes = "A2"
 
-        workbook.save(xlsx_path)
+        try:
+            workbook.save(xlsx_path)
+        except PermissionError:
+            # Windows Excel locks open .xlsx files exclusively; fall back to a timestamped copy
+            xlsx_path = out / f"well-architected-assessment-{stamp_suffix}.xlsx"
+            workbook.save(xlsx_path)
 
         # Markdown report
         s = data["summary"]
@@ -2825,8 +2839,8 @@ class LiveWellArchitectedAssessor:
   <div class="topbar">
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <a href="../index.html" class="primary">&larr; Architecture &amp; Governance Portal</a>
-      <a href="well-architected-assessment.xlsx" download>&#128202; Download Prefilled Excel</a>
-      <a href="well-architected-assessment.csv" download>&#128202; Download CSV (Excel)</a>
+      <a href="{html.escape(xlsx_path.name)}" download>&#128202; Download Prefilled Excel</a>
+      <a href="{html.escape(csv_path.name)}" download>&#128202; Download CSV (Excel)</a>
       <a href="well-architected-assessment.md" download>&#128196; Download Markdown</a>
       <a href="well-architected-assessment.json" download>&#128190; Download JSON</a>
     </div>

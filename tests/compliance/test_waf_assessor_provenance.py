@@ -308,3 +308,33 @@ steps:
     assert all(check.verdict == "NOT_ASSESSED" for check in repository_checks)
     repository_sources = {check.evidence_source for check in repository_checks}
     assert repository_sources == {"scope_not_selected"}
+
+
+def test_export_reports_falls_back_when_excel_file_is_locked(tmp_path, monkeypatch) -> None:
+    report = WafAssessmentReport(
+        target_enterprise="octo-enterprise",
+        target_owner="octo",
+        target_repo="governance",
+        owner_type="Organization",
+        assessed_at="2026-12-03T00:00:00+00:00",
+        mode="live_github_api",
+        checks=[_check("REPO-WAF-01", "Repository", "PASS")],
+    )
+
+    from openpyxl import Workbook
+
+    original_save = Workbook.save
+    locked_target = tmp_path / "well-architected-assessment.xlsx"
+
+    def save_with_excel_lock(self, filename):
+        if str(filename) == str(locked_target):
+            raise PermissionError("File locked by Microsoft Excel")
+        return original_save(self, filename)
+
+    monkeypatch.setattr(Workbook, "save", save_with_excel_lock)
+    paths = LiveWellArchitectedAssessor.export_reports(report, tmp_path)
+
+    assert paths["xlsx"] != locked_target
+    assert paths["xlsx"].exists()
+    assert paths["xlsx"].name.startswith("well-architected-assessment-")
+    assert paths["xlsx"].name in paths["html"].read_text(encoding="utf-8")

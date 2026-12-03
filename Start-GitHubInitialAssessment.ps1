@@ -163,29 +163,38 @@ function Invoke-NativeWithSpinner {
     $frames = @('|', '/', '-', '\')
     $frameIndex = 0
     $startedAt = Get-Date
+    $maxLineWidth = 100
 
     try {
         while ((Get-Job -Id $job.Id).State -in @('NotStarted', 'Running')) {
             $elapsedSeconds = ((Get-Date) - $startedAt).TotalSeconds
             $statusIndex = [Math]::Min([int]($elapsedSeconds / 1.5), $StatusMessages.Count - 1)
-            $line = ("`r  [{0}] {1}: {2}" -f $frames[$frameIndex % $frames.Count], $Activity, $StatusMessages[$statusIndex]).PadRight(96)
-            Write-Host $line -NoNewline -ForegroundColor Cyan
+            $rawText = ("  [{0}] {1}: {2}" -f $frames[$frameIndex % $frames.Count], $Activity, $StatusMessages[$statusIndex])
+            if ($rawText.Length -gt $maxLineWidth) { $maxLineWidth = $rawText.Length }
+            Write-Host ("`r" + $rawText.PadRight($maxLineWidth)) -NoNewline -ForegroundColor Cyan
             $frameIndex++
             Start-Sleep -Milliseconds 100
         }
 
         $completedJob = Get-Job -Id $job.Id
-        $doneLine = ("`r  [OK] {0} completed in {1:n1}s." -f $Activity, ((Get-Date) - $startedAt).TotalSeconds).PadRight(96)
-        Write-Host $doneLine -ForegroundColor Green
-        $output = @(Receive-Job -Job $completedJob)
+        $elapsed = ((Get-Date) - $startedAt).TotalSeconds
         if ($completedJob.State -ne 'Completed') {
+            $failText = ("  [FAILED] {0} failed after {1:n1}s." -f $Activity, $elapsed)
+            Write-Host ("`r" + $failText.PadRight($maxLineWidth)) -ForegroundColor Red
             $reason = if ($completedJob.ChildJobs[0].JobStateInfo.Reason) {
                 $completedJob.ChildJobs[0].JobStateInfo.Reason.Message
             } else {
                 "Unknown background job failure."
             }
+            $jobOutput = @(Receive-Job -Job $completedJob -ErrorAction SilentlyContinue)
+            if ($jobOutput.Count -gt 0) {
+                $jobOutput | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkRed }
+            }
             throw "$Activity failed: $reason"
         }
+        $doneText = ("  [OK] {0} completed in {1:n1}s." -f $Activity, $elapsed)
+        Write-Host ("`r" + $doneText.PadRight($maxLineWidth)) -ForegroundColor Green
+        $output = @(Receive-Job -Job $completedJob)
         return $output
     } finally {
         Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
@@ -867,7 +876,11 @@ Write-AssessmentArtifact -Label 'history_html' -Path $histHtml
 Write-AssessmentArtifact -Label 'history_md' -Path $histMd
 
 $htmlReportFile = Join-Path $resolvedOutDir "well-architected-assessment.html"
-$xlsxReportFile = Join-Path $resolvedOutDir "well-architected-assessment.xlsx"
+$xlsxReportFile = if ($summaryObj.outputs.xlsx) {
+    if ([System.IO.Path]::IsPathRooted([string]$summaryObj.outputs.xlsx)) { [string]$summaryObj.outputs.xlsx } else { Join-Path $repoRoot ([string]$summaryObj.outputs.xlsx) }
+} else {
+    Join-Path $resolvedOutDir "well-architected-assessment.xlsx"
+}
 $openedBrowser = $false
 if (($OpenHtmlReport -or $isInteractiveSession) -and (-not $NoBrowser) -and (Test-Path $htmlReportFile)) {
     Write-Host "`n  -> Opening interactive HTML Assessment Report in default browser..." -ForegroundColor Cyan
