@@ -1,0 +1,27 @@
+# GitOps Automated Issue & Pull Request Resource Management Policy (.github/policies/triage.yml)
+# Scope: Repository | Configures deterministic label routing, SLA timers, and stale PR hygiene
+schema_version: "1.0"
+policy_type: "resource_management_triage"
+scope: "repository"
+
+triage:
+  auto_label_by_path:
+    - path: "terraform/**"
+      labels: ["infrastructure", "terraform"]
+    - path: "bicep/**"
+      labels: ["infrastructure", "bicep"]
+    - path: "config/**"
+      labels: ["governance-policy"]
+    - path: ".github/workflows/**"
+      labels: ["ci-cd", "security-review-required"]
+    - path: "templates/github-private/**"
+      labels: ["copilot-ai-governance", "security-review-required"]
+
+  pull_request_hygiene:
+    mark_stale_after_days: 14
+    close_stale_after_days: 30
+    exempt_labels: ["security", "pinned", "tier-1-critical"]
+
+  issue_routing:
+    default_triage_team: "platform-governance"
+    security_escalation_team: "security-engineering"

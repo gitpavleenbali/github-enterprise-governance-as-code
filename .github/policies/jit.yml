@@ -1,0 +1,25 @@
+# GitOps Just-in-Time (JIT) Admin Elevation Policy (.github/policies/jit.yml)
+# Scope: Repository | Eliminates standing repository admin privileges
+schema_version: "1.0"
+policy_type: "jit_access"
+scope: "repository"
+
+jit_elevation:
+  enabled: true
+  standing_admin_prohibited: true
+  target_role: "admin"
+  max_duration_minutes: 60
+  require_incident_or_change_ticket: true
+  require_mfa_step_up: true
+  require_peer_approval: true
+
+  eligible_requestor_teams:
+    - "platform-governance"
+    - "platform-automation"
+
+  designated_approver_teams:
+    - "security-engineering"
+
+  audit_and_alerting:
+    stream_to_microsoft_sentinel: true
+    require_post_elevation_review: true

@@ -1,0 +1,30 @@
+# GitOps Policy Service Control, Constraints & Inheritance (templates/github-private/policies/platformcontext.yml)
+# Scope: Organization | Defines tighten-only inheritance between Organization and Repository policies
+schema_version: "1.0"
+policy_type: "platform_context"
+scope: "organization"
+
+policy_service_control:
+  reconciliation_mode: "tighten_only"  # Repository policies can add stricter controls, never weaken org baselines
+  drift_scan_interval_minutes: 60
+  supported_environments:
+    ghec_emu:
+      access_control: "installed"
+      actions: "installed"
+      advanced_security: "installed"
+      branch_protection: "installed"
+      cla: "not_required_internal_emu"
+      resource_management: "installed"
+      inventory_and_classification: "installed"
+      jit_access: "installed"
+      legal_license_compliance: "installed"
+      mandatory_files: "installed"
+      pat_expiration: "installed"
+      proof_of_presence: "installed"
+    ghec_open_source:
+      advanced_security: "installed"
+      branch_protection: "available"
+      cla: "installed"
+      resource_management: "installed"
+      mandatory_files: "installed"
+      proof_of_presence: "available"

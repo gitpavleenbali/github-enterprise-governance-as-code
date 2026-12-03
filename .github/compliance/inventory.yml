@@ -1,0 +1,33 @@
+# GitOps Inventory, Classification & Ownership Policy (.github/compliance/inventory.yml)
+# Scope: Repository | Synchronizes with GitHub Custom Properties and Enterprise CMDB
+schema_version: "1.0"
+policy_type: "inventory_and_classification"
+scope: "repository"
+
+inventory:
+  service_name: "github-enterprise-governance-platform"
+  cmdb_application_id: "APP-GHEC-GOV-001"
+  repository_tier: "tier-1-critical"
+  business_criticality: "Critical"
+  data_classification: "Internal"
+  environment: "Production"
+  public_facing: false
+  cost_center: "cc-platform-core"
+
+ownership:
+  accountable_owner_team: "platform-governance"
+  security_contact_team: "security-engineering"
+  escalation_channel: "soc-github-governance@example.com"
+
+compliance_frameworks:
+  - "ISO-27001"
+  - "ISO-42001-AI"
+  - "SOC-2-Type-II"
+  - "NIS2"
+  - "GDPR"
+
+ai_governance:
+  copilot_cloud_agent_eligible: true
+  agentic_workflows_enabled: true
+  azure_sre_agent_connected: true
+  microsoft_agent_365_monitored: true

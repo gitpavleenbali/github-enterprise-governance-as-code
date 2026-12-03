@@ -1,0 +1,24 @@
+# Organization-Level Actions Policy (templates/github-private/policies/actions.yml)
+# Scope: Organization | Applied across all matching repositories in the organization
+schema_version: "1.0"
+policy_type: "organization_actions"
+scope: "organization"
+
+actions_policy:
+  enabled_repositories: "all"
+  allowed_actions: "selected"
+  sha_pinning_required: true
+  default_workflow_permissions: "read"
+  can_approve_pull_request_reviews: false
+  allow_github_owned_actions: true
+  allow_verified_creator_actions: false
+  allowed_patterns:
+    - "actions/checkout@*"
+    - "actions/setup-python@*"
+    - "actions/setup-node@*"
+    - "actions/upload-artifact@*"
+    - "actions/download-artifact@*"
+    - "actions/attest-build-provenance@*"
+    - "azure/login@*"
+    - "hashicorp/setup-terraform@*"
+    - "github/codeql-action/*@*"

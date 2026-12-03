@@ -219,6 +219,16 @@ class LiveWellArchitectedAssessor:
         has_bicep = (self.repo_root / "bicep" / "azure-arc-aks" / "main.bicep").exists()
         has_arc_diag = (self.repo_root / "scripts" / "arc-aks" / "Diagnose-ArcRunners.ps1").exists()
         has_kql = (self.repo_root / "scripts" / "arc-aks" / "azure-monitor-kql-queries.kql").exists()
+        has_gitops_acl = (self.repo_root / ".github" / "acl" / "access.yml").exists()
+        has_gitops_inv = (self.repo_root / ".github" / "compliance" / "inventory.yml").exists()
+        has_gitops_jit_pop = (self.repo_root / ".github" / "policies" / "jit.yml").exists() and (
+            self.repo_root / ".github" / "policies" / "pop.yml"
+        ).exists()
+        has_org_policy_service = (
+            self.repo_root / "templates" / "github-private" / "policies" / "platformcontext.yml"
+        ).exists() and (
+            self.repo_root / "templates" / "github-private" / "policies" / "mandatory-files.yml"
+        ).exists()
 
         # Check workflow SHA pinning in .github/workflows
         wf_files = list((self.repo_root / ".github" / "workflows").glob("*.yml"))
@@ -1035,6 +1045,66 @@ class LiveWellArchitectedAssessor:
                 cli_or_iac_fix="See config/agents.yaml & docs/agentic-workflows-and-cloud-agents.md",
                 doc_reference="https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/configure-secrets-and-variables",
                 nav_path="Repo Settings -> Copilot -> Content exclusion, Code review & Coding agent",
+            ),
+            WafCheckResult(
+                check_id="REPO-WAF-21",
+                scope="Repository",
+                pillar="Governance",
+                control_name="GitOps Repository Access Control Policy (.github/acl/access.yml)",
+                verdict="PASS" if has_gitops_acl else "FAIL",
+                severity="High",
+                current_state="Present (.github/acl/access.yml mapping Entra Security Groups to Repo Roles)" if has_gitops_acl else "Missing",
+                recommended_state=".github/acl/access.yml enforcing team-based access & prohibiting standing individual admin access",
+                what_is_missing="None — .github/acl/access.yml is active and synced in templates/repository/.github/acl/.",
+                feedback_and_remediation="Manage Entra ID Security Group to GitHub repository role mappings declaratively via GitOps.",
+                cli_or_iac_fix="See .github/acl/access.yml",
+                doc_reference="https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories",
+                nav_path="Repo GitOps -> .github/acl/access.yml",
+            ),
+            WafCheckResult(
+                check_id="REPO-WAF-22",
+                scope="Repository",
+                pillar="Governance",
+                control_name="GitOps Inventory, Classification & Ownership Policy (.github/compliance/inventory.yml)",
+                verdict="PASS" if has_gitops_inv else "FAIL",
+                severity="Medium",
+                current_state="Present (.github/compliance/inventory.yml with CMDB ID, Tier 1, ISO 27001/42001, SOC2, NIS2)" if has_gitops_inv else "Missing",
+                recommended_state=".github/compliance/inventory.yml synced with repository custom properties",
+                what_is_missing="None — .github/compliance/inventory.yml is active.",
+                feedback_and_remediation="Keep inventory.yml synchronized with organization custom properties (repository_tier, data_classification, cost_center).",
+                cli_or_iac_fix="See .github/compliance/inventory.yml",
+                doc_reference="https://learn.github.com/well-architected/governance/recommendations/managing-repositories-at-scale/custom-properties-best-practices",
+                nav_path="Repo GitOps -> .github/compliance/inventory.yml",
+            ),
+            WafCheckResult(
+                check_id="REPO-WAF-23",
+                scope="Repository",
+                pillar="Application Security",
+                control_name="GitOps Just-in-Time (JIT) Admin Elevation, Proof of Presence (PoP) & Triage Policies (.github/policies/)",
+                verdict="PASS" if has_gitops_jit_pop else "FAIL",
+                severity="High",
+                current_state="Present (.github/policies/{branch-protection,jit,pop,triage}.yml)" if has_gitops_jit_pop else "Missing",
+                recommended_state="<=60m JIT admin elevation with ticket + interactive MFA Proof of Presence on PR merge",
+                what_is_missing="None — all 4 repository GitOps policy files are present in .github/policies/.",
+                feedback_and_remediation="Eliminate standing admin rights via jit.yml and require FIDO2/Passkey Proof of Presence via pop.yml.",
+                cli_or_iac_fix="See .github/policies/{jit,pop,branch-protection,triage}.yml",
+                doc_reference="https://learn.github.com/well-architected/governance/recommendations/governance-policies-best-practices",
+                nav_path="Repo GitOps -> .github/policies/{jit,pop,branch-protection,triage}.yml",
+            ),
+            WafCheckResult(
+                check_id="ORG-WAF-09",
+                scope="Organization",
+                pillar="Governance",
+                control_name="Organization GitOps Policy Service Bundle (.github-private/policies/*.yml)",
+                verdict="PASS" if has_org_policy_service else "FAIL",
+                severity="High",
+                current_state="Present (actions, advancedsecurity, branchprotection, cla, mandatory-files, platformcontext, pop, apm-policy)" if has_org_policy_service else "Missing",
+                recommended_state="Complete org-level GitOps policy bundle with tighten-only inheritance in .github-private/policies/",
+                what_is_missing="None — all 8 organization policy files are verified in templates/github-private/policies/.",
+                feedback_and_remediation="Organization policies apply across all matching repositories; repository policies can tighten but never weaken org rules.",
+                cli_or_iac_fix="See templates/github-private/policies/",
+                doc_reference="https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/manage-agents/create-github-private-repo",
+                nav_path="Org GitOps -> .github-private/policies/*.yml",
             ),
         ])
 

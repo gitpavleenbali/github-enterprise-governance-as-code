@@ -1,0 +1,14 @@
+# Organization-Level Proof of Presence Policy (templates/github-private/policies/pop.yml)
+# Scope: Organization, Repository | Enforces interactive MFA before PR merge on critical branches
+schema_version: "1.0"
+policy_type: "organization_proof_of_presence"
+scope: "organization"
+
+proof_of_presence:
+  enabled_for_tiers: ["tier-1-critical"]
+  require_interactive_mfa_on_pr_approval: true
+  max_presence_age_minutes: 15
+  allowed_methods:
+    - "fido2_security_key"
+    - "passkey"
+    - "entra_authenticator_number_match"

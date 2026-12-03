@@ -1,0 +1,30 @@
+# Organization-Level Branch & Tag Protection Policy (templates/github-private/policies/branchprotection.yml)
+# Scope: Organization, Repository | Reconciled via tighten-only inheritance
+schema_version: "1.0"
+policy_type: "organization_branch_protection"
+scope: "organization"
+
+rulesets:
+  - name: "org-tier1-critical-main"
+    target_property: "repository_tier == 'tier-1-critical'"
+    branches: ["~DEFAULT_BRANCH", "refs/heads/release/*"]
+    minimum_approvals: 2
+    require_code_owner_review: true
+    dismiss_stale_reviews: true
+    require_last_push_approval: true
+    require_conversation_resolution: true
+    require_signed_commits: true
+    require_linear_history: true
+    prevent_force_push: true
+    prevent_deletion: true
+
+  - name: "org-tier2-standard-main"
+    target_property: "repository_tier == 'tier-2-standard'"
+    branches: ["~DEFAULT_BRANCH"]
+    minimum_approvals: 1
+    require_code_owner_review: true
+    dismiss_stale_reviews: true
+    require_conversation_resolution: true
+    require_linear_history: true
+    prevent_force_push: true
+    prevent_deletion: true

@@ -1,0 +1,18 @@
+# GitOps Proof of Presence (PoP) Policy (.github/policies/pop.yml)
+# Scope: Organization, Repository | Enforces interactive human MFA verification before PR merge
+schema_version: "1.0"
+policy_type: "proof_of_presence"
+scope: "repository"
+
+proof_of_presence:
+  enabled: true
+  target_branches:
+    - "main"
+    - "release/*"
+  require_interactive_mfa_on_pr_approval: true
+  allowed_mfa_methods:
+    - "fido2_security_key"
+    - "passkey"
+    - "entra_authenticator_number_match"
+  max_presence_age_minutes: 15
+  prohibit_autonomous_agent_merge_on_tier1: true

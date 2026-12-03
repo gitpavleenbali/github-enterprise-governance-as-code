@@ -1,0 +1,13 @@
+# Organization-Level Contributor License Agreement & DCO Policy (templates/github-private/policies/cla.yml)
+# Scope: Organization (GHEC Open Source / InnerSource)
+schema_version: "1.0"
+policy_type: "cla_and_signoff"
+scope: "organization"
+
+cla_policy:
+  require_web_commit_signoff: true
+  require_cla_for_public_repositories: true
+  exempt_bot_accounts:
+    - "dependabot[bot]"
+    - "github-actions[bot]"
+    - "enterprise-governance-bot[bot]"

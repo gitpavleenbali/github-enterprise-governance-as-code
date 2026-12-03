@@ -1,0 +1,31 @@
+# GitOps Repository Access Control Policy (.github/acl/access.yml)
+# Scope: Repository | Supported Environment: GitHub Enterprise Cloud (GHEC + EMU)
+# Manages Microsoft Entra ID Security Groups and synced GitHub Teams permitted to access this repository.
+# Standing direct individual user assignments are prohibited; emergency admin elevation uses .github/policies/jit.yml.
+schema_version: "1.0"
+policy_type: "access_control"
+scope: "repository"
+
+configuration:
+  remove_unlisted_collaborators: true
+  block_outside_collaborators: true
+  standing_admin_allowed: false
+
+  # Map Entra ID Security Groups / Synced GitHub Teams to least-privilege repository roles
+  team_permissions:
+    - team: "platform-governance"
+      entra_security_group: "SG-GH-Platform-Governance"
+      role: "maintain"
+      rationale: "Platform governance owners maintaining baseline configurations"
+    - team: "security-engineering"
+      entra_security_group: "SG-GH-Security-Engineering"
+      role: "triage"
+      rationale: "Security alert triage, CodeQL/Dependabot review, and push-protection bypass review"
+    - team: "platform-automation"
+      entra_security_group: "SG-GH-Platform-Automation"
+      role: "write"
+      rationale: "CI/CD reusable workflows, Terraform/Bicep modules, and ARC on AKS configs"
+    - team: "app-engineering"
+      entra_security_group: "SG-GH-App-Engineering"
+      role: "read"
+      rationale: "InnerSource read and pull-request contribution access across engineering squads"

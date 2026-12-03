@@ -1,0 +1,21 @@
+# Organization-Level Mandatory Files Policy (templates/github-private/policies/mandatory-files.yml)
+# Scope: Organization | Enforces that governance & security files exist in every matching repository
+schema_version: "1.0"
+policy_type: "mandatory_files"
+scope: "organization"
+
+mandatory_files:
+  - path: "README.md"
+    tiers: ["tier-1-critical", "tier-2-standard", "tier-3-sandbox"]
+  - path: "SECURITY.md"
+    tiers: ["tier-1-critical", "tier-2-standard"]
+  - path: ".github/CODEOWNERS"
+    tiers: ["tier-1-critical", "tier-2-standard"]
+  - path: ".github/dependabot.yml"
+    tiers: ["tier-1-critical", "tier-2-standard"]
+  - path: ".github/pull_request_template.md"
+    tiers: ["tier-1-critical"]
+  - path: ".github/acl/access.yml"
+    tiers: ["tier-1-critical"]
+  - path: ".github/compliance/inventory.yml"
+    tiers: ["tier-1-critical", "tier-2-standard"]
