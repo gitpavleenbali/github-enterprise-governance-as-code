@@ -1,0 +1,26 @@
+# Agent Package Manager (APM) Organization Policy
+# Reference: GitHub Well-Architected — Governing Agentic Workflows with gh-aw and APM
+# Enforces tighten-only skill/prompt supply-chain governance:
+#   - Every agent skill/prompt package must be pinned to an exact commit SHA in apm.lock.yaml
+#   - Scans skill markdown for hidden Unicode/homoglyph/bidi prompt-injection payloads
+#   - Runs skills in isolated mode so repo-level configs cannot override security review criteria
+name: "Enterprise & Organization Agent Skill Supply-Chain Policy"
+version: "1.0.0"
+enforcement: block
+
+isolation:
+  mode: "isolated"  # Prevents repo-level .github/copilot-instructions.md from overriding vetted security skills
+
+registry_proxy:
+  require_corporate_proxy_in_regulated_orgs: false
+  proxy_registry_url: "https://artifacts.enterprise.internal/artifactory/github-apm"
+
+dependencies:
+  require_pinned_constraint: true
+  unicode_injection_scan: "block"
+  allow:
+    - "enterprise-core/.github-private/agents/*"
+    - "enterprise-core/approved-security-skills/*"
+    - "enterprise-core/approved-review-skills/*"
+  deny:
+    - "*"  # Fail-closed: block any unvetted external agent skill or prompt package

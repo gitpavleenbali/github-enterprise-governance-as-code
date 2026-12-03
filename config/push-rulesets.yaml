@@ -1,0 +1,30 @@
+# Organization Push Rulesets Policy (Fork-Network Wide Protection)
+# Reference: GitHub Docs — Creating rulesets for repositories in your organization (Push Rulesets)
+# Unlike branch/tag rulesets, Push Rulesets automatically apply across a private/internal
+# repository's ENTIRE fork network, blocking prohibited file extensions, paths, and oversized blobs
+# at every entry point.
+schema_version: "1.0"
+
+push_rulesets:
+  - name: "org-baseline-fork-network-push-guardrails"
+    organization: "enterprise-core"
+    target: "push"
+    enforcement: "active"
+    repository_property_target:
+      name: "repository_tier"
+      values: ["tier-1-critical", "tier-2-standard"]
+    bypass_actors: []
+    rules:
+      max_file_size_mb: 50
+      max_file_path_length: 240
+      prohibited_file_extensions:
+        - "pem"
+        - "key"
+        - "pfx"
+        - "p12"
+        - "tfstate"
+        - "kdbx"
+      restricted_file_paths:
+        - ".github/workflows/**"
+        - ".github/CODEOWNERS"
+        - "copilot/managed-settings.json"

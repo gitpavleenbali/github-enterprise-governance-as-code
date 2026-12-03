@@ -1,0 +1,195 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - generic [ref=e4]:
+        - heading "GitHub Enterprise & Copilot Governance-as-Code Platform" [level=1] [ref=e5]
+        - paragraph [ref=e6]: Enterprise Reference Architecture · Terraform (v6.13.0) + REST API (2026-03-10) · ARC on Private AKS · AI Controls · FinOps & Sentinel Observability
+      - generic [ref=e7]:
+        - link "Download Executive Brief (PDF)" [ref=e8] [cursor=pointer]:
+          - /url: brief/GitHub-Enterprise-Governance-Architecture-Brief.pdf
+        - button "Print / Save PDF" [ref=e9] [cursor=pointer]
+        - link "View Source Repository" [ref=e10] [cursor=pointer]:
+          - /url: https://github.com/gitpavleenbali/github-enterprise-governance-as-code
+  - navigation [ref=e11]:
+    - generic [ref=e12]:
+      - button "1. Interactive Architecture Diagrams (SVG Zoom)" [ref=e13] [cursor=pointer]
+      - button "2. Workshop Demo Guide (12 Slides · Next/Prev)" [ref=e14] [cursor=pointer]
+      - button "3. Compliance, Analytics & AI Credits FinOps" [ref=e15] [cursor=pointer]
+      - button "4. Terraform vs API & Permissions Matrix" [ref=e16] [cursor=pointer]
+      - button "5. Technical Terms Q&A Glossary" [ref=e17] [cursor=pointer]
+      - button "6. No-Terraform Options (Bicep, PowerShell, Python & JSON)" [ref=e18] [cursor=pointer]
+  - main [ref=e19]:
+    - generic [ref=e20]:
+      - generic [ref=e21]:
+        - generic [ref=e22]:
+          - generic [ref=e23]: Governing Principle
+          - generic [ref=e24]: 3 Independent Gates
+          - generic [ref=e25]: Agent Proposes → CI Builds → Human Approves → OIDC
+        - generic [ref=e26]:
+          - generic [ref=e27]: Terraform Provider
+          - generic [ref=e28]: v6.13.0
+          - generic [ref=e29]: 9 Modular TF Modules (Validated 0 Errors)
+        - generic [ref=e30]:
+          - generic [ref=e31]: GitHub REST API
+          - generic [ref=e32]: 2026-03-10
+          - generic [ref=e33]: AI Controls, Models, Cloud Agent, Metrics & Billing
+        - generic [ref=e34]:
+          - generic [ref=e35]: Runner Isolation
+          - generic [ref=e36]: ARC on AKS
+          - generic [ref=e37]: Private Cluster · Scale-to-Zero · Cilium · Key Vault CSI
+        - generic [ref=e38]:
+          - generic [ref=e39]: AI Credits Model
+          - generic [ref=e40]: $0.01 / cr
+          - generic [ref=e41]: 1,900 Business / 3,900 Enterprise Pooled Monthly
+      - generic [ref=e42]:
+        - button "1. Enterprise Governance & 3-Gate Control Plane" [ref=e43] [cursor=pointer]
+        - button "2. ARC Ephemeral Runners on Private AKS" [ref=e44] [cursor=pointer]
+        - button "3. Copilot Enterprise AI Governance & Data Flow" [ref=e45] [cursor=pointer]
+        - button "4. Observability, Reporting & AI Credits FinOps" [ref=e46] [cursor=pointer]
+      - generic [ref=e47]:
+        - generic [ref=e48]:
+          - generic [ref=e49]:
+            - strong [ref=e50]: Enterprise GitHub Governance & Three-Gate Agentic Control Plane
+            - text: Vector SVG (Lossless Zoom) · Official Azure Icons v25
+          - generic [ref=e51]:
+            - button "− Zoom Out" [ref=e52] [cursor=pointer]
+            - generic [ref=e53]: 100%
+            - button "+ Zoom In" [ref=e54] [cursor=pointer]
+            - button "Reset" [ref=e55] [cursor=pointer]
+            - link "SVG" [ref=e56] [cursor=pointer]:
+              - /url: diagrams/enterprise-governance-control-plane.svg
+            - link "2x PNG" [ref=e57] [cursor=pointer]:
+              - /url: diagrams/enterprise-governance-control-plane.png
+            - link "Excalidraw" [ref=e58] [cursor=pointer]:
+              - /url: diagrams/enterprise-governance-control-plane.excalidraw
+        - generic [ref=e59]:
+          - generic [ref=e60]:
+            - strong [ref=e61]: "Interactive Deep-Dive:"
+            - text: Click any service block inside the vector diagram below to inspect its Terraform module, REST API endpoint, config file, and copyable verification command.
+          - generic [ref=e62]: Use Zoom controls or scroll freely — vector SVG never pixelates.
+        - img "Enterprise GitHub Governance & Three-Gate Agentic Control Plane GitHub Enterprise Cloud (EMU / EU Data Residency) + Terraform IaC + REST API Automation + Azure OIDC Zero Trust | Grounded in terraform/ + config/*.yaml + src/gh_governance/" [ref=e66]:
+          - generic [ref=e69]: Enterprise GitHub Governance & Three-Gate Agentic Control Plane
+          - generic [ref=e70]: GitHub Enterprise Cloud (EMU / EU Data Residency) + Terraform IaC + REST API Automation + Azure OIDC Zero Trust
+          - generic [ref=e71]: Grounded in terraform/ + config/*.yaml + src/gh_governance/
+          - generic [ref=e72]:
+            - generic [ref=e76]: Identity & Governance Control Plane
+            - generic [ref=e77]: Microsoft Entra ID + GitOps
+          - generic [ref=e78]:
+            - generic [ref=e82]: GitHub Enterprise Cloud (EU Data Residency)
+            - generic [ref=e83]: "Policy Hierarchy: Enterprise > Org > Repo"
+          - generic [ref=e84]:
+            - generic [ref=e88]: Three Independent Delivery Gates (Zero Trust Software Delivery)
+            - generic [ref=e89]: Agent Proposes -> CI Validates -> Human Approves -> OIDC Deploys
+          - generic [ref=e90]:
+            - generic [ref=e94]: Azure Landing Zone (West Europe)
+            - generic [ref=e95]: Short-Lived OIDC + Observability
+          - generic [ref=e100] [cursor=pointer]:
+            - generic [ref=e104]: Microsoft Entra ID (EMU)
+            - generic [ref=e105]: SAML SSO, SCIM JML & Team Sync
+            - generic [ref=e106]: Hardware MFA & Break-Glass PIM
+          - generic [ref=e107] [cursor=pointer]:
+            - generic [ref=e111]: Terraform IaC Engine
+            - generic [ref=e112]: integrations/github ~> 6.13.0
+            - generic [ref=e113]: Orgs, Teams, Rulesets, Repos, AKS
+          - generic [ref=e114] [cursor=pointer]:
+            - generic [ref=e118]: GitHub API Automation CLI
+            - generic [ref=e119]: REST 2026-03-10 + GraphQL
+            - generic [ref=e120]: AI Controls, GHAS, Compliance, Drift
+          - generic [ref=e121] [cursor=pointer]:
+            - generic [ref=e125]: Enterprise AI Controls
+            - generic [ref=e126]: Fail-Closed Models & Feature Policy
+            - generic [ref=e127]: Cloud Agent Scope & AI Credits
+          - generic [ref=e128] [cursor=pointer]:
+            - generic [ref=e132]: .github-private Source Repo
+            - generic [ref=e133]: copilot/managed-settings.json
+            - generic [ref=e134]: Enterprise Custom Agents + Ruleset
+          - generic [ref=e135] [cursor=pointer]:
+            - generic [ref=e139]: Code Security Configurations
+            - generic [ref=e140]: Secret Scanning + Push Protection
+            - generic [ref=e141]: CodeQL + Dependabot Reachability
+          - generic [ref=e142] [cursor=pointer]:
+            - generic [ref=e146]: "Org: enterprise-core"
+            - generic [ref=e147]: "Base Perm: none | Public Repos: Off"
+            - generic [ref=e148]: "Custom Properties: repository_tier"
+          - generic [ref=e149] [cursor=pointer]:
+            - generic [ref=e153]: Layered Org Rulesets
+            - generic [ref=e154]: "Tier 1: 2 Approvals + Signed Commits"
+            - generic [ref=e155]: "Tier 2: 1 Approval | Tag Immutability"
+          - generic [ref=e156] [cursor=pointer]:
+            - generic [ref=e160]: Scoped GitHub Apps
+            - generic [ref=e161]: Short-Lived 60m Install Tokens
+            - generic [ref=e162]: Replaces Legacy Personal PATs
+          - generic [ref=e163] [cursor=pointer]:
+            - generic [ref=e167]: "Gate 1: Change Acceptance"
+            - generic [ref=e168]: Draft PR on copilot/* or feat/*
+            - generic [ref=e169]: CODEOWNERS + Rulesets + Human
+          - generic [ref=e170] [cursor=pointer]:
+            - generic [ref=e174]: "Gate 2: Trusted Artifact Build"
+            - generic [ref=e175]: Ephemeral ARC on AKS (main ref)
+            - generic [ref=e176]: Immutable Digest + Provenance
+          - generic [ref=e177] [cursor=pointer]:
+            - generic [ref=e181]: "Gate 3: Prod Authorization"
+            - generic [ref=e182]: Protected Env (prevent_self_review)
+            - generic [ref=e183]: Independent Approver -> OIDC JWT
+          - generic [ref=e184] [cursor=pointer]:
+            - generic [ref=e188]: Bounded Copilot Cloud Agent
+            - generic [ref=e189]: Propose-Only on Isolated Branch | No Prod Secrets | Firewall Allowlist | Human CI Gate
+          - generic [ref=e190] [cursor=pointer]:
+            - generic [ref=e194]: Entra OIDC Workload Identity
+            - generic [ref=e195]: Claim-Bound Staging & Prod UAMIs
+            - generic [ref=e196]: Zero Stored Azure Client Secrets
+          - generic [ref=e197] [cursor=pointer]:
+            - generic [ref=e201]: Private AKS + ARC Runners
+            - generic [ref=e202]: Azure CNI Overlay + Cilium + KV CSI
+            - generic [ref=e203]: Scale-to-Zero CI & Isolated Prod Pool
+          - generic [ref=e204] [cursor=pointer]:
+            - generic [ref=e208]: Event Hubs -> Log Analytics
+            - generic [ref=e209]: Microsoft Sentinel SIEM Alerts
+            - generic [ref=e210]: Audit + Copilot Metrics + FinOps
+          - generic [ref=e211]: "1"
+          - generic [ref=e214]: "2"
+          - generic [ref=e217]: "3"
+          - generic [ref=e220]: "4"
+          - generic [ref=e223]: "5"
+          - generic [ref=e226]: "6"
+          - generic [ref=e229]: "7"
+          - generic [ref=e232]: "8"
+          - generic [ref=e236]: LEGEND & NUMBERED FLOWS
+          - generic [ref=e237]: Terraform / Identity Control
+          - generic [ref=e238]: Copilot / AI Controls
+          - generic [ref=e239]: Gated Delivery Flow
+          - generic [ref=e240]: OIDC Federation
+          - generic [ref=e241]: Audit / Telemetry Stream
+          - generic [ref=e243]: "1"
+          - generic [ref=e244]: Entra ID EMU provisions users, SSO, MFA & synced Teams into GitHub Org.
+          - generic [ref=e246]: "2"
+          - generic [ref=e247]: Terraform IaC converges Org Settings, Custom Properties, Rulesets & Repos.
+          - generic [ref=e249]: "3"
+          - generic [ref=e250]: REST API layer converges AI Controls, Model Policies, .github-private & GHAS.
+          - generic [ref=e252]: "4"
+          - generic [ref=e253]: Copilot Cloud Agent proposes changes on copilot/* Draft PR only.
+          - generic [ref=e255]: "5"
+          - generic [ref=e256]: Gate 1 (CODEOWNERS + Rulesets + Human) merges to protected main -> Gate 2.
+          - generic [ref=e258]: "6"
+          - generic [ref=e259]: Gate 2 builds immutable artifact digest on ephemeral ARC runners -> Gate 3.
+          - generic [ref=e261]: "7"
+          - generic [ref=e262]: Gate 3 environment approval requests short-lived OIDC JWT -> Entra UAMI -> AKS.
+          - generic [ref=e264]: "8"
+          - generic [ref=e265]: Enterprise Audit Logs & GHAS events stream continuously to Event Hubs -> Sentinel.
+  - complementary [ref=e266]:
+    - generic [ref=e267]:
+      - generic [ref=e268]:
+        - generic [ref=e269]: Architecture Component Deep-Dive
+        - heading "Component" [level=3] [ref=e270]
+      - button "×" [ref=e271] [cursor=pointer]
+    - generic [ref=e272]:
+      - generic [ref=e273]:
+        - generic [ref=e274]: Plain-Language Purpose
+        - paragraph
+      - generic [ref=e275]: Repository Files & IaC / Config Artifacts
+      - generic [ref=e278]: Verified Terraform Resource / GitHub REST Endpoint
+      - generic [ref=e281]:
+        - generic [ref=e282]: Verification Command
+        - generic [ref=e283]:
+          - button "Copy" [ref=e284] [cursor=pointer]
+          - code
