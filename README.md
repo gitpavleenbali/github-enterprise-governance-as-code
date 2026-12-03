@@ -16,9 +16,20 @@
 
 This repository is structured as a **live presenter and customer navigation guide** for a mature enterprise audience (Enterprise Owners, Organization Owners, Platform Engineers, Security Architects, and FinOps Leads).
 
-### Quick Start: Run the Centralized 6-Stage Initial Assessment Wizard (`Start-GitHubInitialAssessment.ps1`)
+### Quick Start: End-to-End Self-Guiding Initial Assessment Wizard (`Start-GitHubInitialAssessment.ps1`)
 
-Any customer or administrator can clone this repository, sign in with their GitHub account, and run **`.\Start-GitHubInitialAssessment.ps1`** to execute a **stage-by-stage GitHub Well-Architected & Microsoft Zero Trust Initial Assessment** across **46 controls** mapped directly to the GitHub Portal navigation menus:
+Any customer or administrator can clone this repository and run **`.\Start-GitHubInitialAssessment.ps1`**. The wizard is **100% self-guiding and zero-password**:
+
+1. **Stage 0A — Self-Guiding Dependency & Prerequisite Auto-Builder (`[Y/n]`):**
+   - Automatically checks for `git`, GitHub CLI (`gh`), Python 3.11+, and the local `.venv` packages (`PyYAML`, `jsonschema`, `requests`).
+   - If anything is missing, it asks for `[Y/n]` approval in the terminal and installs/builds it automatically.
+2. **Stage 0B — Zero-Password GitHub Browser Sign-In Window & Auto-Discovery:**
+   - **Never asks you to type a password, token, or username in the script.**
+   - Launches the official **GitHub Browser Sign-In Window** (`gh auth login --web`) when needed (or when `-InteractiveLogin` is passed).
+   - Once signed in, it automatically queries the GitHub API (`/user`, `/user/orgs`) and `git remote` to discover your signed-in account, organizations, and target repository.
+3. **Stages 1–5 — 50-Control Live Assessment + Dual Output (Terminal Table + Persistent Disk Records):**
+   - Displays a color-coded **6-Stage Scorecard & Executive Summary Table** directly in the terminal.
+   - **Saves permanent records to disk** in `docs/assessment/` (plus timestamped audit snapshots in `docs/assessment/history/`) so the assessment remains available even after the terminal closes!
 
 ```powershell
 # Step 1: Clone the repository and set your working directory
@@ -26,14 +37,25 @@ git clone https://github.com/gitpavleenbali/github-enterprise-governance-as-code
 cd "github-enterprise-governance-as-code"
 # (Or locally: cd "C:\CodeSpace\MS Customers\Uniper\GitHub Admin Workshop\GH Admin Code")
 
-# Step 2: Run against this repository using your signed-in GitHub CLI account
-.\Start-GitHubInitialAssessment.ps1 -Owner "gitpavleenbali" -Repo "github-enterprise-governance-as-code"
+# Step 2: Run the Self-Guiding Wizard (auto-checks dependencies, auto-discovers account & repo, saves HTML/MD/CSV/JSON)
+.\Start-GitHubInitialAssessment.ps1
 
-# Step 3: For a customer to sign in interactively and assess their own Enterprise / Org / Repository:
-.\Start-GitHubInitialAssessment.ps1 -InteractiveLogin -Enterprise "<customer-enterprise>" -Owner "<customer-org>" -Repo "<customer-repo>"
+# Step 3: Launch the GitHub Browser Sign-In Window and auto-open the interactive HTML Scorecard in your browser:
+.\Start-GitHubInitialAssessment.ps1 -InteractiveLogin -OpenHtmlReport
 ```
 
-#### What `.\Start-GitHubInitialAssessment.ps1` Evaluates Stage-by-Stage (46 Controls):
+#### How GitHub Cloud Agent, Remote Agents, Custom Agents & Agentic Workflows (`gh-aw`) Fit Together
+*(Why "Cloud Agents / Remote Agents" may not appear in a personal account Settings menu: In the GitHub Web UI, `AI Controls → Agents` and `Organization Settings → Copilot → Coding agent` are Enterprise/Organization-level menus. On a personal account (`owner.type = User`), GitHub hides those sidebar tabs, while repository-level Custom Agents (`.github/agents/*.md`), `copilot-setup-steps.yml`, and GitHub Agentic Workflows (`gh-aw`) run directly inside the repository.)*
+
+| Agent Surface | What It Is | Where It Lives in This Repo | Security & Governance Boundary |
+|---|---|---|---|
+| **1. Copilot Cloud Agent** *(formerly Coding Agent)* | Asynchronous background agent assigned to Issues/PRs; runs in an ephemeral GitHub Actions container. | [`.github/workflows/copilot-setup-steps.yml`](.github/workflows/copilot-setup-steps.yml) · [`config/agents.yaml`](config/agents.yaml) | Pushes only to `copilot/*` branches; opens **Draft PRs only**; 5 mandatory human/CI merge gates. |
+| **2. Remote / Partner Third-Party Agents** *(Claude, OpenAI Codex)* | Partner cloud agents and remote MCP-backed agents governed under `Enterprise → AI Controls → Agents`. | [`config/agents.yaml`](config/agents.yaml) · [`config/mcp.yaml`](config/mcp.yaml) | Disabled by default in `Locked-Down` / `Guarded` stances unless explicitly enabled per org. |
+| **3. Custom Agents** | Specialized Markdown agent profiles with custom instructions and scoped tools for Cloud Agent, VS Code, or CLI. | [`.github/agents/governance-assessment-agent.md`](.github/agents/governance-assessment-agent.md) · [`templates/github-private/agents/`](templates/github-private/agents/) | Read-only Well-Architected & Zero Trust assessment agent; posts structured `PASS/WARN/FAIL` scorecards. |
+| **4. GitHub Agentic Workflows (`gh-aw` + `APM`)** | Markdown playbooks (`.agentic.md`) compiled into a **5-job capability-separated GitHub Actions pipeline**. | [`.github/agentic-workflows/`](.github/agentic-workflows/) · [`.github/workflows/agentic-platform-ops.yml`](.github/workflows/agentic-platform-ops.yml) · [`apm-policy.yaml`](templates/github-private/policies/apm-policy.yaml) | `activation → agent (0 write tokens) → detection → safe_outputs → conclusion` + SHA-pinned APM skills. |
+| **5. Microsoft Agent 365 & Azure SRE Agent** | Enterprise observability & incident response plane across Purview DSPM for AI, Defender XDR, and Azure Monitor. | [`config/agents.yaml`](config/agents.yaml) · [`scripts/arc-aks/azure-monitor-kql-queries.kql`](scripts/arc-aks/azure-monitor-kql-queries.kql) | Purview `AIInvokeAgent`/`AIExecuteTool` audit + Azure SRE Agent in **Review Mode** (`TraceId` ↔ GitHub PRs). |
+
+#### What `.\Start-GitHubInitialAssessment.ps1` Evaluates Stage-by-Stage (50 Controls):
 - **Stage 0 — GitHub Authentication & Account Scope Discovery:** Verifies `gh` CLI login (or launches interactive browser login with `-InteractiveLogin`), detects User vs Organization account, and binds API credentials.
 - **Stage 1 — Enterprise Top-Nav (`Overview` | `Organizations` | `People` | `Policies` | `GitHub Connect` | `Security` | `Billing and licensing`):** Evaluates GHEC + EMU, EU Data Residency, single-primary-org topology, Entra SAML/SCIM, 2–5 Owners w/ PIM, Custom Enterprise Roles, PAT/Deploy Key restrictions, IP Allow List, Enterprise Security Configurations (`enterprise_enforced`), and **GitHub AI Credits ($0.01/cr; 1,900/3,900 pooled + ULBs & Cost Centers)**.
 - **Stage 2 — Enterprise AI Controls Left-Nav (`Agents` | `Copilot` | `MCP`):** Evaluates `.github-private` configuration source (`copilot/managed-settings.json` with `disableBypassPermissionsMode: true`), Partner Agents, **GitHub Agentic Workflows (`gh-aw`) + APM (`apm-policy.yaml`)**, Access Management, Content Exclusion, Allowed Models (fail-closed default), Public Code Matching (`block`), **GitHub Spark (`Force Spark repo creation within the organization`)**, **Editor Preview Features**, and **Azure API Center v0.1 MCP Registry**.

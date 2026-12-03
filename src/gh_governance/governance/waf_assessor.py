@@ -1188,62 +1188,326 @@ class LiveWellArchitectedAssessor:
             )
         md_path.write_text("\n".join(md) + "\n", encoding="utf-8")
 
-        # Standalone HTML report
+        # Standalone Executive Interactive HTML Assessment Portal
+        stage_Meta = [
+            ("Stage 1", "Enterprise Settings & Billing/Licensing", "Enterprise -> Policies / Security / Billing"),
+            ("Stage 2", "Enterprise AI Controls (Agents, Copilot, Models, Spark, MCP)", "AI Controls -> Agents / Copilot / MCP"),
+            ("Stage 3", "Organization Settings & .github-private GitOps Bundle", "Organization Settings -> Access / Security / Copilot"),
+            ("Stage 4", "Repository Settings & .github/ GitOps Policy Service", "Repository Settings -> General / Rules / Security / Environments"),
+            ("Stage 5", "ARC on Private AKS, Microsoft Agent 365 & Azure SRE Agent", "Azure Landing Zone -> AKS / Purview / Sentinel / SRE Agent"),
+        ]
+        stage_cards_html = []
+        for st_code, st_title, st_sub in stage_Meta:
+            st_checks = [c for c in data["checks"] if c.get("stage") == st_code]
+            st_total = len(st_checks) or 1
+            st_pass = sum(1 for c in st_checks if c["verdict"] == "PASS")
+            st_warn = sum(1 for c in st_checks if c["verdict"] in {"WARN", "ORG_UPGRADE_REQUIRED"})
+            st_fail = sum(1 for c in st_checks if c["verdict"] == "FAIL")
+            st_pct = round(((st_pass + 0.5 * st_warn) / st_total) * 100, 1)
+            bar_color = "#1a7f37" if st_pct >= 85 else ("#9a6700" if st_pct >= 65 else "#cf222e")
+            stage_cards_html.append(
+                f"<div class='stage-card' onclick=\"setFilterStage('{st_code}')\" title='Click to filter by {st_code}'>"
+                f"<div class='st-top'><span class='st-badge'>{html.escape(st_code)}</span><span class='st-score' style='color:{bar_color}'>{st_pct}%</span></div>"
+                f"<div class='st-title'>{html.escape(st_title)}</div>"
+                f"<div class='st-sub'>{html.escape(st_sub)}</div>"
+                f"<div class='pbar'><div class='pfill' style='width:{st_pct}%;background:{bar_color}'></div></div>"
+                f"<div class='st-counts'><span class='c-pass'>{st_pass} PASS</span> &bull; <span class='c-warn'>{st_warn} WARN/ORG</span> &bull; <span class='c-fail'>{st_fail} FAIL</span></div>"
+                f"</div>"
+            )
+
+        pillar_cards_html = []
+        for pil_name, pil_stat in s.get("pillar_breakdown", {}).items():
+            p_tot = pil_stat["total"] or 1
+            p_pass = pil_stat["PASS"]
+            p_warn = pil_stat["WARN"] + pil_stat["ORG_UPGRADE_REQUIRED"]
+            p_fail = pil_stat["FAIL"]
+            p_pct = round(((p_pass + 0.5 * p_warn) / p_tot) * 100, 1)
+            pillar_cards_html.append(
+                f"<div class='pil-card' onclick=\"setFilterPillar('{html.escape(pil_name)}')\">"
+                f"<div class='pil-name'>{html.escape(pil_name)}</div>"
+                f"<div class='pil-pct'>{p_pct}%</div>"
+                f"<div class='pil-meta'>{p_pass}/{p_tot} PASS &bull; {p_fail} FAIL</div>"
+                f"</div>"
+            )
+
         rows_html = []
         for c in data["checks"]:
             v = c["verdict"]
-            b_cls = "pass" if v == "PASS" else ("warn" if v in {"WARN", "ORG_UPGRADE_REQUIRED"} else "fail")
+            st_val = c.get("stage", c["scope"])
+            b_cls = "pass" if v == "PASS" else ("org" if v == "ORG_UPGRADE_REQUIRED" else ("warn" if v == "WARN" else "fail"))
+            doc_url = c.get("doc_reference", "")
+            doc_link = f"<a href='{html.escape(doc_url)}' target='_blank' rel='noopener' class='doc-link'>Docs &#8599;</a>" if doc_url else ""
             rows_html.append(
-                f"<tr><td><code>{html.escape(c['check_id'])}</code></td>"
-                f"<td>{html.escape(c.get('stage', c['scope']))}</td>"
-                f"<td><code>{html.escape(c.get('nav_path', c['scope']))}</code></td>"
+                f"<tr class='assess-row' data-stage='{html.escape(st_val)}' data-verdict='{html.escape(v)}' data-pillar='{html.escape(c['pillar'])}' data-severity='{html.escape(c['severity'])}'>"
+                f"<td><code>{html.escape(c['check_id'])}</code><div style='margin-top:4px'>{doc_link}</div></td>"
+                f"<td><span class='st-pill'>{html.escape(st_val)}</span></td>"
+                f"<td><code class='nav-code'>{html.escape(c.get('nav_path', c['scope']))}</code></td>"
                 f"<td>{html.escape(c['pillar'])}</td>"
                 f"<td><strong>{html.escape(c['control_name'])}</strong></td>"
                 f"<td><span class='badge {b_cls}'>{html.escape(v)}</span></td>"
-                f"<td>{html.escape(c['severity'])}</td>"
-                f"<td><code>{html.escape(c['current_state'])}</code></td>"
-                f"<td><code>{html.escape(c['recommended_state'])}</code></td>"
-                f"<td><strong>Missing:</strong> {html.escape(c['what_is_missing'])}<br><strong>Feedback:</strong> {html.escape(c['feedback_and_remediation'])}<br><code>{html.escape(c['cli_or_iac_fix'])}</code></td></tr>"
+                f"<td><span class='sev sev-{html.escape(c['severity'].lower())}'>{html.escape(c['severity'])}</span></td>"
+                f"<td><code class='state-cur'>{html.escape(c['current_state'])}</code></td>"
+                f"<td><code class='state-rec'>{html.escape(c['recommended_state'])}</code></td>"
+                f"<td><div class='miss-box'><strong>Gap:</strong> {html.escape(c['what_is_missing'])}</div>"
+                f"<div class='fb-box'><strong>Remediation:</strong> {html.escape(c['feedback_and_remediation'])}</div>"
+                f"<div class='fix-wrap'><code class='fix-cmd'>{html.escape(c['cli_or_iac_fix'])}</code>"
+                f"<button class='copy-btn' onclick=\"copyCmd(this)\" title='Copy CLI / IaC command'>Copy</button></div></td></tr>"
             )
 
         html_doc = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>GitHub Well-Architected Assessment — {html.escape(data['full_name'])}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Well-Architected &amp; Zero Trust Assessment — {html.escape(data['full_name'])}</title>
 <style>
-  body {{ font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 28px; background: #f6f8fa; color: #1f2328; }}
-  .hdr {{ background: linear-gradient(135deg, #0b2545, #005a9e); color: #fff; padding: 22px 26px; border-radius: 10px; margin-bottom: 18px; }}
-  .hdr h1 {{ margin: 0 0 6px; font-size: 22px; }}
-  .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }}
-  .kpi {{ background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 14px; }}
-  .kpi .v {{ font-size: 26px; font-weight: 700; color: #005a9e; }}
-  .kpi .l {{ font-size: 11px; text-transform: uppercase; color: #57606a; font-weight: 600; }}
-  table {{ width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #d0d7de; font-size: 12.5px; }}
-  th, td {{ padding: 9px 11px; border-bottom: 1px solid #eaeef2; text-align: left; vertical-align: top; }}
-  th {{ background: #f0f4f8; font-weight: 700; }}
-  .badge {{ display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }}
-  .badge.pass {{ background: #dafbe1; color: #116329; }}
-  .badge.warn {{ background: #fff8c5; color: #9a6700; }}
-  .badge.fail {{ background: #ffebe9; color: #cf222e; }}
+  :root {{
+    --bg: #f6f8fa; --card: #ffffff; --border: #d0d7de; --text: #1f2328; --muted: #57606a;
+    --navy: #0b2545; --blue: #005a9e; --pass-bg: #dafbe1; --pass-fg: #116329;
+    --warn-bg: #fff8c5; --warn-fg: #9a6700; --fail-bg: #ffebe9; --fail-fg: #cf222e;
+    --org-bg: #fbefff; --org-fg: #6f42c1;
+  }}
+  * {{ box-sizing: border-box; }}
+  body {{ font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 24px 32px 48px; background: var(--bg); color: var(--text); }}
+  .topbar {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }}
+  .topbar a, .topbar button {{ text-decoration: none; font-size: 12.5px; font-weight: 600; padding: 7px 13px; border-radius: 6px; border: 1px solid var(--border); background: #fff; color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }}
+  .topbar a.primary, .topbar button.primary {{ background: var(--blue); color: #fff; border-color: var(--blue); }}
+  .hdr {{ background: linear-gradient(135deg, #0b2545 0%, #005a9e 65%, #0f766e 100%); color: #fff; padding: 24px 28px; border-radius: 12px; margin-bottom: 18px; box-shadow: 0 4px 14px rgba(11,37,69,0.12); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }}
+  .hdr h1 {{ margin: 0 0 6px; font-size: 23px; letter-spacing: -0.2px; }}
+  .hdr .sub {{ font-size: 13px; color: #dbeafe; }}
+  .hdr code {{ background: rgba(255,255,255,0.16); padding: 2px 7px; border-radius: 4px; color: #fff; }}
+  .score-ring {{ background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.28); border-radius: 10px; padding: 12px 20px; text-align: center; min-width: 170px; }}
+  .score-ring .big {{ font-size: 32px; font-weight: 800; color: #86efac; line-height: 1.1; }}
+  .score-ring .lbl {{ font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: #e2e8f0; margin-top: 3px; }}
+  .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 18px; }}
+  .kpi {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; cursor: pointer; transition: transform 0.12s, box-shadow 0.12s; }}
+  .kpi:hover {{ transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.06); }}
+  .kpi .v {{ font-size: 27px; font-weight: 800; color: var(--blue); margin-top: 4px; }}
+  .kpi .l {{ font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: 700; letter-spacing: 0.4px; }}
+  .kpi .s {{ font-size: 11.5px; color: var(--muted); margin-top: 3px; }}
+  .section-hdr {{ font-size: 15px; font-weight: 700; color: var(--navy); margin: 18px 0 10px; display: flex; justify-content: space-between; align-items: center; }}
+  .stage-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 12px; margin-bottom: 18px; }}
+  .stage-card {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 15px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }}
+  .stage-card:hover {{ border-color: var(--blue); box-shadow: 0 3px 10px rgba(0,90,158,0.1); }}
+  .st-top {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }}
+  .st-badge {{ background: #e0f2fe; color: #0369a1; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }}
+  .st-score {{ font-size: 18px; font-weight: 800; }}
+  .st-title {{ font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 3px; }}
+  .st-sub {{ font-size: 11px; color: var(--muted); margin-bottom: 8px; }}
+  .pbar {{ height: 7px; background: #eaeef2; border-radius: 99px; overflow: hidden; margin-bottom: 7px; }}
+  .pfill {{ height: 100%; border-radius: 99px; }}
+  .st-counts {{ font-size: 11px; font-weight: 600; color: var(--muted); }}
+  .c-pass {{ color: var(--pass-fg); }} .c-warn {{ color: var(--warn-fg); }} .c-fail {{ color: var(--fail-fg); }}
+  .pil-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 18px; }}
+  .pil-card {{ background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 11px 14px; cursor: pointer; }}
+  .pil-card:hover {{ border-color: var(--blue); }}
+  .pil-name {{ font-size: 12px; font-weight: 700; color: var(--navy); }}
+  .pil-pct {{ font-size: 20px; font-weight: 800; color: var(--blue); margin: 2px 0; }}
+  .pil-meta {{ font-size: 11px; color: var(--muted); }}
+  .agent-banner {{ background: #f8fafc; border: 1px solid #cbd5e1; border-left: 5px solid #6f42c1; border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; font-size: 12.5px; line-height: 1.5; }}
+  .agent-banner strong {{ color: #0b2545; }}
+  .filter-bar {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }}
+  .filter-group {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }}
+  .filter-bar input, .filter-bar select {{ padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 12.5px; background: #fff; }}
+  .filter-bar input {{ min-width: 250px; }}
+  .reset-btn {{ padding: 6px 11px; border: 1px solid var(--border); border-radius: 6px; background: #f6f8fa; font-size: 12px; font-weight: 600; cursor: pointer; }}
+  .table-wrap {{ overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }}
+  table {{ width: 100%; border-collapse: collapse; font-size: 12.2px; }}
+  th, td {{ padding: 10px 11px; border-bottom: 1px solid #eaeef2; text-align: left; vertical-align: top; }}
+  th {{ background: #f0f4f8; font-weight: 700; color: var(--navy); position: sticky; top: 0; z-index: 2; }}
+  tr.assess-row:hover {{ background: #f8fafc; }}
+  .badge {{ display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; white-space: nowrap; }}
+  .badge.pass {{ background: var(--pass-bg); color: var(--pass-fg); }}
+  .badge.warn {{ background: var(--warn-bg); color: var(--warn-fg); }}
+  .badge.fail {{ background: var(--fail-bg); color: var(--fail-fg); }}
+  .badge.org {{ background: var(--org-bg); color: var(--org-fg); }}
+  .st-pill {{ display: inline-block; background: #eef2ff; color: #3730a3; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }}
+  .nav-code {{ font-size: 11px; color: #0369a1; background: #f0f9ff; padding: 2px 5px; border-radius: 4px; display: inline-block; }}
+  .state-cur {{ font-size: 11px; color: #334155; background: #f1f5f9; padding: 2px 5px; border-radius: 4px; display: inline-block; word-break: break-word; }}
+  .state-rec {{ font-size: 11px; color: #065f46; background: #ecfdf5; padding: 2px 5px; border-radius: 4px; display: inline-block; word-break: break-word; }}
+  .sev {{ font-weight: 700; font-size: 11px; }}
+  .sev-critical {{ color: #a40e26; }} .sev-high {{ color: #cf222e; }} .sev-medium {{ color: #9a6700; }} .sev-low {{ color: #0969da; }}
+  .miss-box {{ margin-bottom: 4px; color: #1f2328; }}
+  .fb-box {{ margin-bottom: 6px; color: #475569; }}
+  .fix-wrap {{ display: flex; align-items: center; gap: 6px; background: #0f172a; color: #e2e8f0; padding: 5px 8px; border-radius: 6px; font-size: 11px; }}
+  .fix-cmd {{ color: #93c5fd; font-family: Consolas, monospace; flex: 1; word-break: break-all; }}
+  .copy-btn {{ background: rgba(255,255,255,0.14); color: #fff; border: none; border-radius: 4px; padding: 2px 7px; font-size: 10.5px; cursor: pointer; }}
+  .copy-btn:hover {{ background: rgba(255,255,255,0.28); }}
+  .doc-link {{ font-size: 11px; color: var(--blue); text-decoration: none; font-weight: 600; }}
+  @media print {{ .topbar, .filter-bar, .copy-btn {{ display: none !important; }} body {{ padding: 0; background: #fff; }} }}
 </style>
 </head>
 <body>
+  <div class="topbar">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="../index.html" class="primary">&larr; Architecture &amp; Governance Portal</a>
+      <a href="well-architected-assessment.csv" download>&#128202; Download CSV (Excel)</a>
+      <a href="well-architected-assessment.md" download>&#128196; Download Markdown</a>
+      <a href="well-architected-assessment.json" download>&#128190; Download JSON</a>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button onclick="window.print()" class="primary">&#128424; Print / Save as PDF</button>
+    </div>
+  </div>
+
   <div class="hdr">
-    <h1>GitHub Well-Architected &amp; Microsoft Zero Trust Live Assessment</h1>
-    <div>Target: <strong>{html.escape(data['full_name'])}</strong> ({html.escape(data['owner_type'])}) &bull; Mode: <code>{html.escape(data['mode'])}</code> &bull; Assessed: {html.escape(data['assessed_at'])}</div>
+    <div>
+      <h1>GitHub Well-Architected &amp; Microsoft Zero Trust Live Assessment</h1>
+      <div class="sub">
+        Target: <strong>{html.escape(data['full_name'])}</strong> (<code>{html.escape(data['owner_type'])}</code>) &bull;
+        Execution Mode: <code>{html.escape(data['mode'])}</code> &bull;
+        Assessed: <code>{html.escape(data['assessed_at'])}</code> &bull;
+        Generator: <code>.\\Start-GitHubInitialAssessment.ps1</code>
+      </div>
+    </div>
+    <div class="score-ring">
+      <div class="big">{s['overall_well_architected_score_percent']}%</div>
+      <div class="lbl">Well-Architected Score ({s['total_controls']} Controls)</div>
+    </div>
   </div>
+
   <div class="kpis">
-    <div class="kpi"><div class="l">Overall WAF Score</div><div class="v">{s['overall_well_architected_score_percent']}%</div></div>
-    <div class="kpi"><div class="l">Passed Controls</div><div class="v" style="color:#116329">{s['passed']}</div></div>
-    <div class="kpi"><div class="l">Warnings</div><div class="v" style="color:#9a6700">{s['warnings']}</div></div>
-    <div class="kpi"><div class="l">Failed (Action Needed)</div><div class="v" style="color:#cf222e">{s['failed']}</div></div>
-    <div class="kpi"><div class="l">Org Upgrade Needed</div><div class="v" style="color:#6f42c1">{s['org_upgrade_required']}</div></div>
+    <div class="kpi" onclick="setFilterVerdict('ALL')">
+      <div class="l">Total Controls Evaluated</div>
+      <div class="v">{s['total_controls']}</div>
+      <div class="s">Across 5 Stages &amp; 5 WAF Pillars</div>
+    </div>
+    <div class="kpi" onclick="setFilterVerdict('PASS')">
+      <div class="l">Passed (Compliant)</div>
+      <div class="v" style="color:var(--pass-fg)">{s['passed']}</div>
+      <div class="s">Meets GitHub WAF &amp; Zero Trust</div>
+    </div>
+    <div class="kpi" onclick="setFilterVerdict('WARN')">
+      <div class="l">Warnings (Hardening)</div>
+      <div class="v" style="color:var(--warn-fg)">{s['warnings']}</div>
+      <div class="s">Recommended configuration tuning</div>
+    </div>
+    <div class="kpi" onclick="setFilterVerdict('FAIL')">
+      <div class="l">Failed (Action Needed)</div>
+      <div class="v" style="color:var(--fail-fg)">{s['failed']}</div>
+      <div class="s">Immediate CLI / IaC fix provided</div>
+    </div>
+    <div class="kpi" onclick="setFilterVerdict('ORG_UPGRADE_REQUIRED')">
+      <div class="l">Org Upgrade Needed</div>
+      <div class="v" style="color:var(--org-fg)">{s['org_upgrade_required']}</div>
+      <div class="s">Requires GitHub Organization / GHEC</div>
+    </div>
   </div>
-  <table>
-    <thead><tr><th>ID</th><th>Stage</th><th>Portal Nav Path</th><th>Pillar</th><th>Control</th><th>Verdict</th><th>Severity</th><th>Current Live State</th><th>Target WAF State</th><th>Missing &amp; Actionable Feedback</th></tr></thead>
-    <tbody>{''.join(rows_html)}</tbody>
-  </table>
+
+  <div class="agent-banner">
+    <strong>How GitHub Cloud Agents, Remote/Partner Agents, Custom Agents &amp; Agentic Workflows (<code>gh-aw</code>) Fit Together:</strong><br>
+    &bull; <strong>Copilot Cloud Agent (formerly Coding Agent) &amp; Partner/Remote Agents (Claude / OpenAI Codex):</strong> Asynchronous background agents that run in an ephemeral GitHub Actions container (customized via <code>.github/workflows/copilot-setup-steps.yml</code>), push only to <code>copilot/*</code> branches, and open Draft PRs subject to 5 mandatory human/CI merge gates.<br>
+    &bull; <strong>Custom Agents (<code>.github/agents/*.md</code> &amp; <code>.github-private/agents/*.md</code>):</strong> Specialized persona, prompt, and MCP tool profiles (such as <code>governance-assessment-agent.md</code>) invoked inside Copilot Cloud Agent, VS Code, or Copilot CLI.<br>
+    &bull; <strong>GitHub Agentic Workflows (<code>gh-aw</code> + <code>APM</code>):</strong> Markdown-defined repository automation playbooks (<code>.github/agentic-workflows/*.agentic.md</code>) compiled into a <strong>5-job capability-separated GitHub Actions pipeline</strong> (<code>activation &rarr; agent &rarr; detection &rarr; safe_outputs &rarr; conclusion</code>) where the LLM job holds zero write tokens.<br>
+    &bull; <strong>Microsoft Agent 365 &amp; Azure SRE Agent:</strong> Enterprise security &amp; ops plane—Purview DSPM for AI (<code>AIInvokeAgent</code>/<code>AIExecuteTool</code>), Defender <code>CloudAppEvents</code>, and Azure SRE Agent correlating Azure Monitor <code>TraceId</code> incidents with GitHub PRs in Review Mode.
+  </div>
+
+  <div class="section-hdr">
+    <span>Stage-by-Stage Assessment Scorecard (Click any Stage Card to filter)</span>
+    <span style="font-size:12px;color:var(--muted);font-weight:500;">Persistent HTML + Markdown + CSV + JSON generated by Start-GitHubInitialAssessment.ps1</span>
+  </div>
+  <div class="stage-grid">
+    {''.join(stage_cards_html)}
+  </div>
+
+  <div class="section-hdr"><span>GitHub Well-Architected 5-Pillar Breakdown (Click any Pillar to filter)</span></div>
+  <div class="pil-grid">
+    {''.join(pillar_cards_html)}
+  </div>
+
+  <div class="filter-bar">
+    <div class="filter-group">
+      <input type="text" id="qSearch" placeholder="Search ID, control, portal nav path, or remediation..." oninput="applyFilters()">
+      <select id="fStage" onchange="applyFilters()">
+        <option value="ALL">All Stages (Stage 1 – Stage 5)</option>
+        <option value="Stage 1">Stage 1: Enterprise &amp; Billing</option>
+        <option value="Stage 2">Stage 2: Enterprise AI Controls</option>
+        <option value="Stage 3">Stage 3: Organization Settings</option>
+        <option value="Stage 4">Stage 4: Repository Settings</option>
+        <option value="Stage 5">Stage 5: ARC on AKS, Agent 365 &amp; SRE</option>
+      </select>
+      <select id="fVerdict" onchange="applyFilters()">
+        <option value="ALL">All Verdicts</option>
+        <option value="FAIL">FAIL (Action Needed)</option>
+        <option value="WARN">WARN (Hardening)</option>
+        <option value="ORG_UPGRADE_REQUIRED">ORG_UPGRADE_REQUIRED</option>
+        <option value="PASS">PASS (Compliant)</option>
+      </select>
+      <select id="fPillar" onchange="applyFilters()">
+        <option value="ALL">All WAF Pillars</option>
+        <option value="Governance">Governance</option>
+        <option value="Application Security">Application Security</option>
+        <option value="Automation">Automation</option>
+        <option value="Productivity">Productivity</option>
+        <option value="Collaboration">Collaboration</option>
+      </select>
+      <button class="reset-btn" onclick="resetFilters()">Reset Filters</button>
+    </div>
+    <div id="rowCount" style="font-size:12px;font-weight:700;color:var(--navy);">Showing {s['total_controls']} of {s['total_controls']} controls</div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:95px">ID</th>
+          <th style="width:78px">Stage</th>
+          <th style="width:165px">Portal Nav Path</th>
+          <th style="width:110px">WAF Pillar</th>
+          <th style="width:190px">Control Name</th>
+          <th style="width:95px">Verdict</th>
+          <th style="width:70px">Severity</th>
+          <th style="width:180px">Current Live State</th>
+          <th style="width:180px">Target WAF State</th>
+          <th>Gap, Actionable Feedback &amp; Copyable Remediation</th>
+        </tr>
+      </thead>
+      <tbody id="assessBody">
+        {''.join(rows_html)}
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    function applyFilters() {{
+      const q = (document.getElementById('qSearch').value || '').toLowerCase();
+      const st = document.getElementById('fStage').value;
+      const vd = document.getElementById('fVerdict').value;
+      const pl = document.getElementById('fPillar').value;
+      const rows = document.querySelectorAll('tr.assess-row');
+      let shown = 0;
+      rows.forEach(r => {{
+        const matchSt = (st === 'ALL' || r.dataset.stage === st);
+        const matchVd = (vd === 'ALL' || r.dataset.verdict === vd);
+        const matchPl = (pl === 'ALL' || r.dataset.pillar === pl);
+        const matchQ = (!q || r.innerText.toLowerCase().includes(q));
+        if (matchSt && matchVd && matchPl && matchQ) {{
+          r.style.display = '';
+          shown++;
+        }} else {{
+          r.style.display = 'none';
+        }}
+      }});
+      document.getElementById('rowCount').innerText = `Showing ${{shown}} of ${{rows.length}} controls`;
+    }}
+    function setFilterStage(st) {{ document.getElementById('fStage').value = st; applyFilters(); }}
+    function setFilterVerdict(vd) {{ document.getElementById('fVerdict').value = vd; applyFilters(); }}
+    function setFilterPillar(pl) {{ document.getElementById('fPillar').value = pl; applyFilters(); }}
+    function resetFilters() {{
+      document.getElementById('qSearch').value = '';
+      document.getElementById('fStage').value = 'ALL';
+      document.getElementById('fVerdict').value = 'ALL';
+      document.getElementById('fPillar').value = 'ALL';
+      applyFilters();
+    }}
+    function copyCmd(btn) {{
+      const code = btn.parentElement.querySelector('.fix-cmd').innerText;
+      navigator.clipboard.writeText(code);
+      const old = btn.innerText;
+      btn.innerText = 'Copied!';
+      setTimeout(() => btn.innerText = old, 1400);
+    }}
+  </script>
 </body>
 </html>
 """
