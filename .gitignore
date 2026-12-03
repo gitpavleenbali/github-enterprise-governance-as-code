@@ -36,6 +36,7 @@ override.tf.json
 # Generated local output reports & scratch artifacts
 out/
 reports/
+.playwright-mcp/
 *.tmp
 .DS_Store
 Thumbs.db
