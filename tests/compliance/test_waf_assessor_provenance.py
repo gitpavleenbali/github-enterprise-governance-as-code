@@ -125,6 +125,7 @@ steps:
                     "login": "octo",
                     "default_repository_permission": "none",
                     "members_can_create_public_repositories": False,
+                    "two_factor_requirement_enabled": True,
                 }
             if endpoint == "/repos/octo/governance":
                 return {

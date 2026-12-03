@@ -4,7 +4,7 @@
   "target_repo": "github-enterprise-governance-as-code",
   "full_name": "gitpavleenbali/github-enterprise-governance-as-code",
   "owner_type": "User",
-  "assessed_at": "2026-12-03T12:08:10.996613+00:00",
+  "assessed_at": "2026-12-03T12:19:18.084119+00:00",
   "mode": "live_github_api",
   "collection_errors": [],
   "summary": {
@@ -14,15 +14,14 @@
     "warnings": 5,
     "failed": 6,
     "configuration_ready": 0,
-    "not_assessed": 18,
-    "org_upgrade_required": 4,
+    "not_assessed": 16,
+    "org_upgrade_required": 6,
     "repository_readiness_score_percent": 46.9,
     "overall_well_architected_score_percent": 46.9,
     "score_basis": "Only PASS, WARN, and FAIL controls backed by live API or repository evidence are scored.",
     "evidence_sources": {
-      "live_github_api": 22,
-      "not_available_from_github_api": 15,
-      "live_api_and_repository": 1
+      "scope_not_selected": 14,
+      "live_github_api": 24
     },
     "by_pillar": {
       "Governance": {
@@ -30,8 +29,8 @@
         "WARN": 2,
         "FAIL": 2,
         "CONFIG_READY": 0,
-        "NOT_ASSESSED": 11,
-        "ORG_UPGRADE_REQUIRED": 4,
+        "NOT_ASSESSED": 10,
+        "ORG_UPGRADE_REQUIRED": 5,
         "total": 20
       },
       "Application Security": {
@@ -39,8 +38,8 @@
         "WARN": 1,
         "FAIL": 3,
         "CONFIG_READY": 0,
-        "NOT_ASSESSED": 4,
-        "ORG_UPGRADE_REQUIRED": 0,
+        "NOT_ASSESSED": 3,
+        "ORG_UPGRADE_REQUIRED": 1,
         "total": 11
       },
       "Architecture": {
@@ -80,15 +79,15 @@
       "control_name": "Enterprise .github-private & copilot/managed-settings.json (No Bypass Mode)",
       "verdict": "NOT_ASSESSED",
       "severity": "Critical",
-      "current_state": "Not assessed: required live GitHub API evidence was not collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "Bound via PUT /enterprises/{ent}/copilot/custom-agents/source with dual CODEOWNERS & ruleset",
-      "what_is_missing": "The endpoint may be unavailable, permission-restricted, or outside the selected scope.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Prevents developers or agents from enabling YOLO/bypass mode and enforces enterprise MCP allow/deny lists.",
       "cli_or_iac_fix": "governance validate --managed-settings templates/github-private/copilot/managed-settings.json",
       "doc_reference": "https://docs.github.com/en/copilot/reference/enterprise-administrators/enterprise-managed-settings",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "",
-      "evidence_source": "live_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "AI-WAF-03",
@@ -97,15 +96,15 @@
       "control_name": "FinOps 4-Scope AI Credits Budget Architecture (ULB + Cost Center + Org + Enterprise)",
       "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "Concurrent User-Level Budgets (ULB for fair pool access) + Cost Center/Org/Ent metered budgets + 30d seat reclamation",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Keep enterprise-wide hard-stop off initially to preserve business continuity while enforcing hard stops on sandbox cost centers.",
       "cli_or_iac_fix": "governance report --mock",
       "doc_reference": "https://learn.github.com/well-architected/governance/recommendations/managing-ai-credits",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "AIC-WAF-01",
@@ -114,15 +113,15 @@
       "control_name": "AI Controls -> Copilot -> Access Management & Content Exclusion",
       "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "Grant Copilot to selected orgs via IdP groups + enforce enterprise/org content exclusions",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Supplement Content Exclusions with Secret Push Protection because content exclusions do not cover every surface.",
       "cli_or_iac_fix": "See config/copilot.yaml",
       "doc_reference": "https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/manage-enterprise-policies",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "AI Controls -> Copilot -> Access & Content exclusion",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "AIC-WAF-02",
@@ -131,15 +130,15 @@
       "control_name": "AI Controls -> Copilot -> Configure Allowed Models (Fail-Closed Default + Live Catalog)",
       "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "default_availability=disabled (fail-closed); query live /copilot/model-policies before PATCH",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Pilot newly launched models with a single enterprise team before enabling across organizations.",
       "cli_or_iac_fix": "governance copilot plan --environment prod --mock",
       "doc_reference": "https://docs.github.com/en/enterprise-cloud@latest/rest/enterprise-admin/ai-controls",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "AI Controls -> Copilot -> Configure allowed models",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "AIC-WAF-03",
@@ -148,15 +147,15 @@
       "control_name": "AI Controls -> Copilot -> Privacy (Suggestions Matching Public Code = Blocked)",
       "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "Suggestions matching public code = Blocked (Most-Restrictive policy wins across orgs)",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Keep public code suggestions blocked enterprise-wide for IP compliance.",
       "cli_or_iac_fix": "See config/copilot.yaml",
       "doc_reference": "https://docs.github.com/en/copilot/reference/enterprise-administrators/policy-conflicts",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "AI Controls -> Copilot -> Privacy",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "AIC-WAF-04",
@@ -165,15 +164,15 @@
       "control_name": "AI Controls -> Copilot -> Features (Enterprise-Assigned Users, GitHub Spark & Editor Previews)",
       "verdict": "NOT_ASSESSED",
       "severity": "Medium",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "default_availability=disabled; Force Spark repo creation within org=Enabled; Editor preview=Disabled in prod",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Enable 'Force Spark repo creation within the organization' so Spark apps inherit org rulesets.",
       "cli_or_iac_fix": "governance copilot plan --environment prod --mock",
       "doc_reference": "https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/manage-enterprise-policies",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "AI Controls -> Copilot -> Features (Spark & Editor preview)",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "AIC-WAF-05",
@@ -182,15 +181,15 @@
       "control_name": "AI Controls -> MCP (MCP Servers in Copilot, Restrict to Registry & Azure API Center v0.1)",
       "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "Azure API Center Private Link Registry (v0.1) + Restrict MCP access to registry servers + allowedMcpServers",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Combine Enterprise AI Controls MCP Registry URL with allowedMcpServers/deniedMcpServers in managed-settings.json.",
       "cli_or_iac_fix": "See config/mcp.yaml",
       "doc_reference": "https://docs.github.com/en/copilot/reference/supported-surfaces-for-policies",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "AI Controls -> MCP",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "ENT-WAF-01",
@@ -199,15 +198,15 @@
       "control_name": "Enterprise Overview, Deployment Model (GHEC + EMU) & EU Data Residency",
       "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "GHEC + EMU with immutable EU Data Residency selected at provisioning",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Data residency is immutable after GHEC creation; verify EU residency before migrating repositories.",
       "cli_or_iac_fix": "See config/enterprise.yaml (data_residency.region = 'eu')",
       "doc_reference": "https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "Enterprise -> Overview & Settings",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "ENT-WAF-02",
@@ -216,15 +215,15 @@
       "control_name": "Enterprise Organizations Structure (Minimize Org Sprawl + Custom Properties)",
       "verdict": "NOT_ASSESSED",
       "severity": "Medium",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "Single primary org using Custom Properties + isolated sandbox org",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Avoid creating 1 organization per project/team; use Custom Properties (repository_tier) instead.",
       "cli_or_iac_fix": "See config/organizations.yaml",
       "doc_reference": "https://learn.github.com/well-architected/governance/recommendations/governance-administration-essentials",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "Enterprise -> Organizations",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "ENT-WAF-03",
@@ -233,15 +232,15 @@
       "control_name": "Enterprise People & Identity (Entra ID SAML/SCIM EMU, 2FA, 2\u20135 Owners & Custom Roles)",
       "verdict": "NOT_ASSESSED",
       "severity": "Critical",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "Entra SCIM JML + hardware MFA/passkeys + 2\u20135 Owners w/ PIM + Custom Enterprise Roles",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Never grant Enterprise Owner to automation identities; delegate AI Controls via custom roles.",
       "cli_or_iac_fix": "See config/identity.yaml & docs/authentication.md",
       "doc_reference": "https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "Enterprise -> People & Identity",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "ENT-WAF-04",
@@ -250,15 +249,15 @@
       "control_name": "Enterprise Policies (Repositories, Actions Allowlist, Fine-Grained PAT Approval & Deploy Keys)",
       "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "Block public repos/visibility changes, approve fine-grained PATs (<=90d), restrict classic PATs & deploy keys",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Enforce Allowed Actions (verified_allowed=false, explicit patterns + SHA pinning) at the Enterprise layer.",
       "cli_or_iac_fix": "terraform: module.enterprise.github_enterprise_actions_permissions.this",
       "doc_reference": "https://docs.github.com/en/enterprise-cloud@latest/admin/enforcing-policies",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "Enterprise -> Policies",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "ENT-WAF-05",
@@ -267,15 +266,15 @@
       "control_name": "GitHub Connect, IP Allow List & Corporate Proxy SKU Segregation",
       "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "Corporate egress + AKS NAT Gateway IPs allowlisted; proxy blocks personal Copilot SKUs",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Block personal Copilot endpoints on the corporate proxy so every developer is governed by enterprise policies.",
       "cli_or_iac_fix": "terraform: github_enterprise_ip_allow_list_entry.entries",
       "doc_reference": "https://docs.github.com/en/copilot/concepts/enterprise/governance-controls",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "Enterprise -> GitHub Connect & Settings",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "ENT-WAF-06",
@@ -284,15 +283,15 @@
       "control_name": "Enterprise Security (Code Security Configurations Enforced for Repo & Org Owners)",
       "verdict": "NOT_ASSESSED",
       "severity": "Critical",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "Secret Scanning + Push Protection + Validity Checks + CodeQL + Dependabot (enterprise_enforced)",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Set enforcement='enterprise_enforced' so neither repo admins nor org owners can turn off GHAS controls.",
       "cli_or_iac_fix": "governance security plan --mock",
       "doc_reference": "https://docs.github.com/en/rest/code-security/configurations",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "Enterprise -> Security",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "ENT-WAF-07",
@@ -301,15 +300,15 @@
       "control_name": "Billing & Licensing: GitHub AI Credits ($0.01/cr), ULBs, Cost Centers & 28d/1d NDJSON Metrics",
       "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Not assessed: no GitHub Enterprise account was selected or detected.",
       "recommended_state": "1,900 Business / 3,900 Enterprise pooled credits + ULB + Cost Center/Org/Ent budgets + 30d seat reclamation",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
       "feedback_and_remediation": "Use User-Level Budgets (ULB) for fair pool access during the Included Phase and Cost Center budgets for the Metered Phase.",
       "cli_or_iac_fix": "governance report --mock",
       "doc_reference": "https://learn.github.com/well-architected/governance/recommendations/managing-ai-credits",
       "stage": "Stage 1: Enterprise Settings and AI Controls Audit",
       "nav_path": "Enterprise -> Billing and licensing",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "scope_not_selected"
     },
     {
       "check_id": "ORG-WAF-01",
@@ -320,9 +319,9 @@
       "severity": "High",
       "current_state": "owner_type=User, default_repository_permission=n/a (User account \u2014 requires GitHub Organization)",
       "recommended_state": "default_repository_permission='none' (grant access strictly via Entra-synced Teams)",
-      "what_is_missing": "Target 'gitpavleenbali' is a personal GitHub User account, which does not expose Organization base permissions or Teams; code baseline in config/organizations.yaml is ready for Org deployment.",
-      "feedback_and_remediation": "In customer GitHub Enterprise Organization, set Base Permissions to 'No permission' after mapping Entra ID groups to GitHub Teams.",
-      "cli_or_iac_fix": "gh api -X PATCH /orgs/<org> --input scripts/json-payloads/org-settings.json",
+      "what_is_missing": "Target 'gitpavleenbali' is a personal GitHub User account, which does not expose Organization base permissions or Teams.",
+      "feedback_and_remediation": "Set Organization Base Permissions to 'No permission' and grant repository access via Teams.",
+      "cli_or_iac_fix": "gh api -X PATCH /orgs/gitpavleenbali -f default_repository_permission=none",
       "doc_reference": "https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/setting-base-permissions-for-an-organization",
       "stage": "Stage 2: Organization Settings Audit",
       "nav_path": "",
@@ -335,11 +334,11 @@
       "control_name": "Block Member Creation of Public Repositories & Pages",
       "verdict": "ORG_UPGRADE_REQUIRED",
       "severity": "Critical",
-      "current_state": "members_can_create_public_repositories=n/a (User account); declared false in config/organizations.yaml",
+      "current_state": "n/a (User account \u2014 requires GitHub Organization)",
       "recommended_state": "members_can_create_public_repositories=false, members_can_create_public_pages=false",
       "what_is_missing": "Organization-level public repo restriction requires a GitHub Organization / Enterprise account.",
-      "feedback_and_remediation": "Enforce at Enterprise Policy level so even Org Owners cannot accidentally expose internal source code publicly.",
-      "cli_or_iac_fix": "terraform: module.organization.github_organization_settings.this",
+      "feedback_and_remediation": "Disable member creation of public repositories in Organization Settings -> Member privileges.",
+      "cli_or_iac_fix": "gh api -X PATCH /orgs/gitpavleenbali -F members_can_create_public_repositories=false",
       "doc_reference": "https://docs.github.com/en/enterprise-cloud@latest/admin/enforcing-policies/enforcing-policies-for-your-enterprise/enforcing-repository-management-policies-in-your-enterprise",
       "stage": "Stage 2: Organization Settings Audit",
       "nav_path": "",
@@ -352,7 +351,7 @@
       "control_name": "Repository Custom Properties Schema (repository_tier, cost_center, ai_agent_eligible)",
       "verdict": "ORG_UPGRADE_REQUIRED",
       "severity": "High",
-      "current_state": "n/a (User account); desired schema exists only in local configuration",
+      "current_state": "n/a (User account \u2014 requires GitHub Organization)",
       "recommended_state": ">=90% active repos tagged with repository_tier, data_classification, cost_center, ai_agent_eligible",
       "what_is_missing": "Personal user accounts do not support Organization Custom Properties API (/orgs/{org}/properties/schema).",
       "feedback_and_remediation": "Deploy module.organization against the customer's GitHub Organization so rulesets and Cloud Agent policies target repositories dynamically by property.",
@@ -384,34 +383,34 @@
       "scope": "Organization",
       "pillar": "Governance",
       "control_name": "Org Settings -> Access -> Organization Roles, Repository Roles & Security Managers",
-      "verdict": "NOT_ASSESSED",
+      "verdict": "ORG_UPGRADE_REQUIRED",
       "severity": "High",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
+      "current_state": "Configured in terraform/modules/teams/main.tf (github_organization_role_team.security_manager)",
       "recommended_state": "Assign Security Manager role to Security Engineering team; limit Org Owners to 2\u20134",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
+      "what_is_missing": "Requires GitHub Organization account to attach github_organization_role_team live.",
       "feedback_and_remediation": "Use github_organization_role_team to grant Security Engineering read/manage access across all org security alerts.",
       "cli_or_iac_fix": "terraform: module.teams.github_organization_role_team.security_manager",
       "doc_reference": "https://docs.github.com/en/organizations/managing-peoples-access-to-your-organization-with-roles",
       "stage": "Stage 2: Organization Settings Audit",
       "nav_path": "Org Settings -> Access -> Organization & Repository roles",
-      "evidence_source": "not_available_from_github_api"
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "ORG-WAF-06",
       "scope": "Organization",
       "pillar": "Application Security",
-      "control_name": "Org Settings -> Code, planning, and automation -> Codespaces, Planning & Import/Export",
-      "verdict": "NOT_ASSESSED",
-      "severity": "Medium",
-      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
-      "recommended_state": "Block public Codespaces port forwarding, enforce 30m idle timeout, restrict Import/Export to Org Owners",
-      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
-      "feedback_and_remediation": "Prevents developers from exposing internal endpoints over public Codespaces port-forwarding URLs.",
-      "cli_or_iac_fix": "See docs/governance-controls.md",
-      "doc_reference": "https://docs.github.com/en/codespaces/managing-codespaces-for-your-organization/restricting-the-visibility-of-forwarded-ports",
+      "control_name": "Org Settings -> Security -> Two-Factor Authentication (2FA) Requirement",
+      "verdict": "ORG_UPGRADE_REQUIRED",
+      "severity": "Critical",
+      "current_state": "n/a (User account \u2014 requires GitHub Organization)",
+      "recommended_state": "two_factor_requirement_enabled=true (enforced for all organization members)",
+      "what_is_missing": "Requires a GitHub Organization with admin permissions to inspect 2FA enforcement.",
+      "feedback_and_remediation": "Enable 'Require two-factor authentication for everyone in the organization' in Org Settings -> Authentication security.",
+      "cli_or_iac_fix": "Org Settings -> Authentication security -> Require 2FA (org: gitpavleenbali)",
+      "doc_reference": "https://docs.github.com/en/organizations/keeping-your-organization-secure/managing-two-factor-authentication-for-your-organization/requiring-two-factor-authentication-in-your-organization",
       "stage": "Stage 2: Organization Settings Audit",
-      "nav_path": "Org Settings -> Codespaces, Planning & Import/Export",
-      "evidence_source": "not_available_from_github_api"
+      "nav_path": "Org Settings -> Authentication security (2FA)",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "ORG-WAF-07",
@@ -683,7 +682,7 @@
       "doc_reference": "https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions",
       "stage": "Stage 3: Repository Settings Audit",
       "nav_path": "",
-      "evidence_source": "live_api_and_repository"
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-15",
@@ -694,8 +693,8 @@
       "severity": "High",
       "current_state": "live_environments=['github-pages']",
       "recommended_state": "staging and production environments with prevent_self_review=true & required reviewers",
-      "what_is_missing": "Only 'github-pages' environment is active on the live repo; 'prod' environment is declared in workflows but not yet configured with required reviewers.",
-      "feedback_and_remediation": "Create protected 'staging' and 'prod' environments with prevent_self_review=true and protected branch policy before running live deployments.",
+      "what_is_missing": "No 'prod' or 'production' deployment environment found (live environments: ['github-pages']).",
+      "feedback_and_remediation": "Create protected 'staging' and 'production' environments with prevent_self_review=true and required reviewers before live deployments.",
       "cli_or_iac_fix": "terraform: github_repository_environment.production (prevent_self_review = true)",
       "doc_reference": "https://docs.github.com/en/actions/reference/deployments-and-environments",
       "stage": "Stage 3: Repository Settings Audit",

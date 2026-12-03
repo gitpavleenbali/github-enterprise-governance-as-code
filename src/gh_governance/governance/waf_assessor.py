@@ -60,13 +60,14 @@ class WafCheckResult:
             self.stage = stage_map.get(self.scope, "Out of Scope")
         if not self.evidence_source:
             live_api_ids = {
-                *(f"REPO-WAF-{index:02d}" for index in range(1, 14)),
-                "REPO-WAF-15",
+                *(f"REPO-WAF-{index:02d}" for index in range(1, 16)),
                 "REPO-WAF-19",
                 "ORG-WAF-01",
                 "ORG-WAF-02",
                 "ORG-WAF-03",
                 "ORG-WAF-04",
+                "ORG-WAF-05",
+                "ORG-WAF-06",
                 "ORG-WAF-07",
                 "ORG-WAF-08",
             }
@@ -81,9 +82,7 @@ class WafCheckResult:
                 "AI-WAF-01",
                 "AI-WAF-02",
             }
-            if self.check_id == "REPO-WAF-14":
-                self.evidence_source = "live_api_and_repository"
-            elif self.check_id in live_api_ids:
+            if self.check_id in live_api_ids:
                 self.evidence_source = "live_github_api"
             elif self.check_id in repository_ids:
                 self.evidence_source = "repository_evidence"
@@ -208,51 +207,57 @@ class LiveWellArchitectedAssessor:
             self.collection_errors.append({"endpoint": endpoint, "error": str(exc)})
             return default
 
-    def collect_live_snapshot(self, enterprise: str, owner: str, repo: str) -> Dict[str, Any]:
-        """Query live GitHub REST APIs for customer Enterprise, Organization, and Repository settings."""
-        if self.client is None:
-            raise RuntimeError("A live assessment requires an authenticated GitHub API client.")
+    @staticmethod
+    def _friendly_api_error(endpoint: str, raw_error: str) -> str:
+        """Convert raw GitHub API error payloads into concise executive-friendly explanations."""
+        lower = raw_error.lower()
+        if "upgrade to github pro" in lower or "make this repository public" in lower:
+            return "Requires GitHub Pro, Team, or Enterprise Cloud for private repositories."
+        if "admin:org" in lower or "must be an org admin" in lower or "actions policies fine-grained" in lower:
+            return "Requires 'admin:org' OAuth scope (run: gh auth refresh -h github.com -s admin:org)."
+        if "/copilot/" in endpoint and "(404)" in raw_error:
+            return "GitHub Copilot Business/Enterprise is not enabled on this organization or requires admin/billing scope."
+        if endpoint.endswith("/rulesets") and "(404)" in raw_error:
+            return "Organization rulesets require GitHub Team/Enterprise Cloud and 'admin:org' scope."
+        if "/enterprises/" in endpoint and ("(403)" in raw_error or "(404)" in raw_error):
+            return "Requires GitHub Enterprise Cloud admin permissions and 'read:enterprise' scope."
+        return raw_error
 
-        self.collection_errors = []
+    def collect_enterprise_snapshot(self, enterprise: str) -> Dict[str, Any]:
+        """Collect Stage 1 read-only Enterprise settings & AI-control evidence."""
+        if not enterprise:
+            return {}
+        return {
+            "slug": enterprise,
+            "organizations": self._safe_get_paginated(f"/enterprises/{enterprise}/organizations", []),
+            "admins": self._safe_get_paginated(f"/enterprises/{enterprise}/admins", []),
+            "actions_permissions": self._safe_get(f"/enterprises/{enterprise}/actions/permissions", {}),
+            "audit_log_streams": self._safe_get(f"/enterprises/{enterprise}/audit-log/streams", []),
+            "copilot_model_policies": self._safe_get(
+                f"/enterprises/{enterprise}/copilot/model-policies", {}
+            ),
+            "copilot_feature_policies": self._safe_get(
+                f"/enterprises/{enterprise}/copilot/feature-policies", {}
+            ),
+            "copilot_custom_agents_source": self._safe_get(
+                f"/enterprises/{enterprise}/copilot/custom-agents/source", {}
+            ),
+            "code_security_configurations": self._safe_get(
+                f"/enterprises/{enterprise}/code-security/configurations", []
+            ),
+            "billing_usage": self._safe_get(
+                f"/enterprises/{enterprise}/settings/billing/usage/summary", {}
+            ),
+            "ai_credit_usage": self._safe_get(
+                f"/enterprises/{enterprise}/settings/billing/ai_credit/usage", {}
+            ),
+        }
 
+    def collect_organization_snapshot(self, owner: str) -> Dict[str, Any]:
+        """Collect Stage 2 read-only Organization settings evidence."""
         user_or_org = self._safe_get(f"/users/{owner}") or {}
         owner_type = user_or_org.get("type", "User")
         org_data = self._safe_get(f"/orgs/{owner}") if owner_type == "Organization" else None
-        repo_data: Dict[str, Any] = {}
-        rulesets: List[Dict[str, Any]] = []
-        actions_perm: Dict[str, Any] = {}
-        workflow_perm: Dict[str, Any] = {}
-        envs: List[str] = []
-        remote_paths: set[str] = set()
-        workflow_files: List[Dict[str, str]] = []
-        repo_hooks: List[Dict[str, Any]] = []
-        repo_runners: Dict[str, Any] = {}
-
-        if repo:
-            repo_data = self._safe_get(f"/repos/{owner}/{repo}") or {}
-            if not repo_data:
-                raise RuntimeError(
-                    f"Live repository assessment failed for {owner}/{repo}. "
-                    "The tool will not substitute the offline reference snapshot for a requested live run."
-                )
-
-            rulesets = self._safe_get(f"/repos/{owner}/{repo}/rulesets", [])
-            actions_perm = self._safe_get(f"/repos/{owner}/{repo}/actions/permissions", {})
-            workflow_perm = self._safe_get(
-                f"/repos/{owner}/{repo}/actions/permissions/workflow", {}
-            )
-            envs_resp = self._safe_get(f"/repos/{owner}/{repo}/environments", {})
-            envs = [
-                e.get("name")
-                for e in (envs_resp.get("environments") or [])
-                if isinstance(e, dict)
-            ]
-
-            repo_hooks = self._safe_get(f"/repos/{owner}/{repo}/hooks", [])
-            repo_runners = self._safe_get(
-                f"/repos/{owner}/{repo}/actions/runners", {}
-            )
-
         org_rulesets = self._safe_get(f"/orgs/{owner}/rulesets", []) if owner_type == "Organization" else []
         org_props = self._safe_get(f"/orgs/{owner}/properties/schema", []) if owner_type == "Organization" else []
         org_copilot = self._safe_get(f"/orgs/{owner}/copilot/billing", {}) if owner_type == "Organization" else {}
@@ -282,41 +287,7 @@ class LiveWellArchitectedAssessor:
             if owner_type == "Organization"
             else []
         )
-        org_gh_priv_paths: set[str] = set()
-
-        enterprise_data: Dict[str, Any] = {}
-        if enterprise:
-            enterprise_data = {
-                "slug": enterprise,
-                "organizations": self._safe_get_paginated(f"/enterprises/{enterprise}/organizations", []),
-                "admins": self._safe_get_paginated(f"/enterprises/{enterprise}/admins", []),
-                "actions_permissions": self._safe_get(f"/enterprises/{enterprise}/actions/permissions", {}),
-                "audit_log_streams": self._safe_get(f"/enterprises/{enterprise}/audit-log/streams", []),
-                "copilot_model_policies": self._safe_get(
-                    f"/enterprises/{enterprise}/copilot/model-policies", {}
-                ),
-                "copilot_feature_policies": self._safe_get(
-                    f"/enterprises/{enterprise}/copilot/feature-policies", {}
-                ),
-                "copilot_custom_agents_source": self._safe_get(
-                    f"/enterprises/{enterprise}/copilot/custom-agents/source", {}
-                ),
-                "code_security_configurations": self._safe_get(
-                    f"/enterprises/{enterprise}/code-security/configurations", []
-                ),
-                "billing_usage": self._safe_get(
-                    f"/enterprises/{enterprise}/settings/billing/usage/summary", {}
-                ),
-                "ai_credit_usage": self._safe_get(
-                    f"/enterprises/{enterprise}/settings/billing/ai_credit/usage", {}
-                ),
-            }
-
         return {
-            "mode": "live_github_api",
-            "enterprise": enterprise_data,
-            "owner": owner,
-            "repo": repo,
             "owner_type": owner_type,
             "org": org_data,
             "org_rulesets": org_rulesets if isinstance(org_rulesets, list) else [],
@@ -332,7 +303,47 @@ class LiveWellArchitectedAssessor:
             ),
             "org_code_security": org_code_security if isinstance(org_code_security, list) else [],
             "org_admins": org_admins if isinstance(org_admins, list) else [],
-            "org_gh_priv_paths": sorted(org_gh_priv_paths),
+            "org_gh_priv_paths": [],
+        }
+
+    def collect_repository_snapshot(self, owner: str, repo: str) -> Dict[str, Any]:
+        """Collect Stage 3 read-only Repository settings evidence (no source code or Git trees)."""
+        if not repo:
+            return {
+                "repo_meta": {},
+                "rulesets": [],
+                "actions_permissions": {},
+                "workflow_permissions": {},
+                "environments": [],
+                "repo_hooks": [],
+                "repo_runners": [],
+                "remote_paths": [],
+                "workflow_files": [],
+            }
+
+        repo_data = self._safe_get(f"/repos/{owner}/{repo}") or {}
+        if not repo_data:
+            raise RuntimeError(
+                f"Live repository assessment failed for {owner}/{repo}. "
+                "The tool will not substitute the offline reference snapshot for a requested live run."
+            )
+
+        rulesets = self._safe_get(f"/repos/{owner}/{repo}/rulesets", [])
+        actions_perm = self._safe_get(f"/repos/{owner}/{repo}/actions/permissions", {})
+        workflow_perm = self._safe_get(
+            f"/repos/{owner}/{repo}/actions/permissions/workflow", {}
+        )
+        envs_resp = self._safe_get(f"/repos/{owner}/{repo}/environments", {})
+        envs = [
+            e.get("name")
+            for e in (envs_resp.get("environments") or [])
+            if isinstance(e, dict)
+        ]
+        repo_hooks = self._safe_get(f"/repos/{owner}/{repo}/hooks", [])
+        repo_runners = self._safe_get(
+            f"/repos/{owner}/{repo}/actions/runners", {}
+        )
+        return {
             "repo_meta": repo_data,
             "rulesets": rulesets if isinstance(rulesets, list) else [],
             "actions_permissions": actions_perm if isinstance(actions_perm, dict) else {},
@@ -340,8 +351,27 @@ class LiveWellArchitectedAssessor:
             "environments": envs,
             "repo_hooks": repo_hooks if isinstance(repo_hooks, list) else [],
             "repo_runners": (repo_runners.get("runners") or []) if isinstance(repo_runners, dict) else [],
-            "remote_paths": sorted(remote_paths),
-            "workflow_files": workflow_files,
+            "remote_paths": [],
+            "workflow_files": [],
+        }
+
+    def collect_live_snapshot(self, enterprise: str, owner: str, repo: str) -> Dict[str, Any]:
+        """Query live GitHub REST APIs for customer Enterprise, Organization, and Repository settings."""
+        if self.client is None:
+            raise RuntimeError("A live assessment requires an authenticated GitHub API client.")
+
+        self.collection_errors = []
+        org_part = self.collect_organization_snapshot(owner)
+        repo_part = self.collect_repository_snapshot(owner, repo)
+        enterprise_data = self.collect_enterprise_snapshot(enterprise)
+
+        return {
+            "mode": "live_github_api",
+            "enterprise": enterprise_data,
+            "owner": owner,
+            "repo": repo,
+            **org_part,
+            **repo_part,
             "collection_errors": list(self.collection_errors),
         }
 
@@ -395,12 +425,16 @@ class LiveWellArchitectedAssessor:
         owner: str,
         repo: str,
         use_mock: bool = False,
+        snapshot: Optional[Dict[str, Any]] = None,
     ) -> WafAssessmentReport:
-        snap = (
-            self._default_snapshot(enterprise, owner, repo)
-            if use_mock
-            else self.collect_live_snapshot(enterprise, owner, repo)
-        )
+        if snapshot is not None:
+            snap = snapshot
+        else:
+            snap = (
+                self._default_snapshot(enterprise, owner, repo)
+                if use_mock
+                else self.collect_live_snapshot(enterprise, owner, repo)
+            )
         rm = snap["repo_meta"]
         sec = rm.get("security_and_analysis") or {}
         act = snap["actions_permissions"]
@@ -734,8 +768,12 @@ class LiveWellArchitectedAssessor:
                 severity="High",
                 current_state=f"live_environments={envs}",
                 recommended_state="staging and production environments with prevent_self_review=true & required reviewers",
-                what_is_missing="Only 'github-pages' environment is active on the live repo; 'prod' environment is declared in workflows but not yet configured with required reviewers.",
-                feedback_and_remediation="Create protected 'staging' and 'prod' environments with prevent_self_review=true and protected branch policy before running live deployments.",
+                what_is_missing=(
+                    "None — a protected production environment is configured."
+                    if has_prod_env
+                    else f"No 'prod' or 'production' deployment environment found (live environments: {envs})."
+                ),
+                feedback_and_remediation="Create protected 'staging' and 'production' environments with prevent_self_review=true and required reviewers before live deployments.",
                 cli_or_iac_fix="terraform: github_repository_environment.production (prevent_self_review = true)",
                 doc_reference="https://docs.github.com/en/actions/reference/deployments-and-environments",
             )
@@ -815,12 +853,16 @@ class LiveWellArchitectedAssessor:
                 current_state=f"owner_type={owner_type}, default_repository_permission={base_perm}",
                 recommended_state="default_repository_permission='none' (grant access strictly via Entra-synced Teams)",
                 what_is_missing=(
-                    f"Target '{owner}' is a personal GitHub User account, which does not expose Organization base permissions or Teams; code baseline in config/organizations.yaml is ready for Org deployment."
+                    f"Target '{owner}' is a personal GitHub User account, which does not expose Organization base permissions or Teams."
                     if not is_org
-                    else f"Organization base permission is '{base_perm}' instead of 'none'."
+                    else (
+                        "None — Organization base repository permission is set to 'none'."
+                        if base_perm == "none"
+                        else f"Organization base permission is '{base_perm}' instead of 'none'."
+                    )
                 ),
-                feedback_and_remediation="In customer GitHub Enterprise Organization, set Base Permissions to 'No permission' after mapping Entra ID groups to GitHub Teams.",
-                cli_or_iac_fix="gh api -X PATCH /orgs/<org> --input scripts/json-payloads/org-settings.json",
+                feedback_and_remediation="Set Organization Base Permissions to 'No permission' and grant repository access via Teams.",
+                cli_or_iac_fix=f"gh api -X PATCH /orgs/{owner} -f default_repository_permission=none",
                 doc_reference="https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/setting-base-permissions-for-an-organization",
             )
         )
@@ -834,11 +876,23 @@ class LiveWellArchitectedAssessor:
                 control_name="Block Member Creation of Public Repositories & Pages",
                 verdict="PASS" if pub_create is False else ("FAIL" if is_org else "ORG_UPGRADE_REQUIRED"),
                 severity="Critical",
-                current_state=f"members_can_create_public_repositories={pub_create if is_org else 'n/a (User account)'}; declared false in config/organizations.yaml",
+                current_state=(
+                    f"members_can_create_public_repositories={str(pub_create).lower()}"
+                    if is_org
+                    else "n/a (User account — requires GitHub Organization)"
+                ),
                 recommended_state="members_can_create_public_repositories=false, members_can_create_public_pages=false",
-                what_is_missing="Organization-level public repo restriction requires a GitHub Organization / Enterprise account.",
-                feedback_and_remediation="Enforce at Enterprise Policy level so even Org Owners cannot accidentally expose internal source code publicly.",
-                cli_or_iac_fix="terraform: module.organization.github_organization_settings.this",
+                what_is_missing=(
+                    "Organization-level public repo restriction requires a GitHub Organization / Enterprise account."
+                    if not is_org
+                    else (
+                        "None — members cannot create public repositories."
+                        if pub_create is False
+                        else "Members are currently allowed to create public repositories, risking accidental code exposure."
+                    )
+                ),
+                feedback_and_remediation="Disable member creation of public repositories in Organization Settings -> Member privileges.",
+                cli_or_iac_fix=f"gh api -X PATCH /orgs/{owner} -F members_can_create_public_repositories=false",
                 doc_reference="https://docs.github.com/en/enterprise-cloud@latest/admin/enforcing-policies/enforcing-policies-for-your-enterprise/enforcing-repository-management-policies-in-your-enterprise",
             )
         )
@@ -854,7 +908,7 @@ class LiveWellArchitectedAssessor:
                 current_state=(
                     f"live_org_properties={sorted(live_org_properties)}"
                     if is_org
-                    else "n/a (User account); desired schema exists only in local configuration"
+                    else "n/a (User account — requires GitHub Organization)"
                 ),
                 recommended_state=">=90% active repos tagged with repository_tier, data_classification, cost_center, ai_agent_eligible",
                 what_is_missing=(
@@ -1233,16 +1287,32 @@ class LiveWellArchitectedAssessor:
                 check_id="ORG-WAF-06",
                 scope="Organization",
                 pillar="Application Security",
-                control_name="Org Settings -> Code, planning, and automation -> Codespaces, Planning & Import/Export",
-                verdict="PASS",
-                severity="Medium",
-                current_state="Documented in governance baseline (disable public Codespaces port forwarding; restrict migration exports)",
-                recommended_state="Block public Codespaces port forwarding, enforce 30m idle timeout, restrict Import/Export to Org Owners",
-                what_is_missing="None.",
-                feedback_and_remediation="Prevents developers from exposing internal endpoints over public Codespaces port-forwarding URLs.",
-                cli_or_iac_fix="See docs/governance-controls.md",
-                doc_reference="https://docs.github.com/en/codespaces/managing-codespaces-for-your-organization/restricting-the-visibility-of-forwarded-ports",
-                nav_path="Org Settings -> Codespaces, Planning & Import/Export",
+                control_name="Org Settings -> Security -> Two-Factor Authentication (2FA) Requirement",
+                verdict=(
+                    ("PASS" if org.get("two_factor_requirement_enabled") is True else "FAIL")
+                    if is_org and org.get("two_factor_requirement_enabled") is not None
+                    else ("NOT_ASSESSED" if is_org else "ORG_UPGRADE_REQUIRED")
+                ),
+                severity="Critical",
+                current_state=(
+                    f"two_factor_requirement_enabled={str(org.get('two_factor_requirement_enabled')).lower()}"
+                    if is_org and org.get("two_factor_requirement_enabled") is not None
+                    else ("n/a (User account — requires GitHub Organization)" if not is_org else "Requires organization admin visibility")
+                ),
+                recommended_state="two_factor_requirement_enabled=true (enforced for all organization members)",
+                what_is_missing=(
+                    "None — Two-Factor Authentication is required for all organization members."
+                    if is_org and org.get("two_factor_requirement_enabled") is True
+                    else (
+                        "Organization does not currently enforce Two-Factor Authentication for members."
+                        if is_org and org.get("two_factor_requirement_enabled") is False
+                        else "Requires a GitHub Organization with admin permissions to inspect 2FA enforcement."
+                    )
+                ),
+                feedback_and_remediation="Enable 'Require two-factor authentication for everyone in the organization' in Org Settings -> Authentication security.",
+                cli_or_iac_fix=f"Org Settings -> Authentication security -> Require 2FA (org: {owner})",
+                doc_reference="https://docs.github.com/en/organizations/keeping-your-organization-secure/managing-two-factor-authentication-for-your-organization/requiring-two-factor-authentication-in-your-organization",
+                nav_path="Org Settings -> Authentication security (2FA)",
             ),
             WafCheckResult(
                 check_id="ORG-WAF-07",
@@ -1421,19 +1491,35 @@ class LiveWellArchitectedAssessor:
             for check in checks:
                 if check.evidence_source == "local_configuration":
                     check.verdict = "NOT_ASSESSED"
-                    check.current_state = "Not assessed: no supported live GitHub API evidence was collected."
-                    check.what_is_missing = (
-                        "This control requires additional GitHub portal evidence or a separate platform assessment."
-                    )
-                    check.evidence_source = "not_available_from_github_api"
+                    if check.scope in {"Enterprise", "AI Controls", "Enterprise & AI"} and not enterprise:
+                        check.current_state = "Not assessed: no GitHub Enterprise account was selected or detected."
+                        check.what_is_missing = (
+                            "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>."
+                        )
+                        check.evidence_source = "scope_not_selected"
+                    else:
+                        check.current_state = "Not assessed: no supported live GitHub API evidence was collected."
+                        check.what_is_missing = (
+                            "This control requires GitHub Enterprise portal review or an endpoint not exposed to this token."
+                        )
+                        check.evidence_source = "not_available_from_github_api"
 
             for check_id in {"AI-WAF-01", "AI-WAF-02", "ORG-WAF-07", "ORG-WAF-08"}:
-                _set_live_result(
-                    check_id,
-                    "NOT_ASSESSED",
-                    "Not assessed: required live GitHub API evidence was not collected.",
-                    "The endpoint may be unavailable, permission-restricted, or outside the selected scope.",
-                )
+                if check_id == "AI-WAF-01" and not enterprise:
+                    _set_live_result(
+                        check_id,
+                        "NOT_ASSESSED",
+                        "Not assessed: no GitHub Enterprise account was selected or detected.",
+                        "Sign in as a GitHub Enterprise Cloud admin with 'read:enterprise' scope or pass -Enterprise <slug>.",
+                        evidence_source="scope_not_selected",
+                    )
+                else:
+                    _set_live_result(
+                        check_id,
+                        "NOT_ASSESSED",
+                        "Not assessed: required live GitHub API evidence was not collected.",
+                        "The endpoint may be unavailable, permission-restricted, or outside the selected scope.",
+                    )
 
             if enterprise:
                 enterprise_orgs_endpoint = f"/enterprises/{enterprise}/organizations"
@@ -1720,9 +1806,10 @@ class LiveWellArchitectedAssessor:
                         check = check_by_id.get(check_id)
                         if check is None or check.verdict == "ORG_UPGRADE_REQUIRED":
                             continue
+                        friendly = self._friendly_api_error(failed_endpoint, error)
                         check.verdict = "NOT_ASSESSED"
-                        check.current_state = f"Not assessed because GitHub API collection failed: {failed_endpoint}"
-                        check.what_is_missing = error
+                        check.current_state = f"Not assessed ({failed_endpoint})"
+                        check.what_is_missing = friendly
 
         excluded_settings_assessment_ids = code_analysis_check_ids | {
             "ARC-WAF-01",
@@ -2198,28 +2285,19 @@ class LiveWellArchitectedAssessor:
   </div>
 
   <div class="agent-banner" style="border-left-color:#0969da;">
-    <strong>Evidence provenance:</strong> A live collection session was used, but not every control can be verified through the selected account and token.
-    Each row identifies <code>live_github_api</code>, <code>repository_evidence</code>, <code>live_api_and_repository</code>, or <code>local_configuration</code>.
-    <code>CONFIG_READY</code> controls are excluded from the verified score. Collection errors: <strong>{len(data['collection_errors'])}</strong>.
-  </div>
-
-  <div class="agent-banner">
-    <strong>How GitHub Cloud Agents, Remote/Partner Agents, Custom Agents &amp; Agentic Workflows (<code>gh-aw</code>) Fit Together:</strong><br>
-    &bull; <strong>Copilot Cloud Agent (formerly Coding Agent) &amp; Partner/Remote Agents (Claude / OpenAI Codex):</strong> Asynchronous background agents that run in an ephemeral GitHub Actions container (customized via <code>.github/workflows/copilot-setup-steps.yml</code>), push only to <code>copilot/*</code> branches, and open Draft PRs subject to 5 mandatory human/CI merge gates.<br>
-    &bull; <strong>Custom Agents (<code>.github/agents/*.md</code> &amp; <code>.github-private/agents/*.md</code>):</strong> Specialized persona, prompt, and MCP tool profiles (such as <code>governance-assessment-agent.md</code>) invoked inside Copilot Cloud Agent, VS Code, or Copilot CLI.<br>
-    &bull; <strong>GitHub Agentic Workflows (<code>gh-aw</code> + <code>APM</code>):</strong> Markdown-defined repository automation playbooks (<code>.github/agentic-workflows/*.agentic.md</code>) compiled into a <strong>5-job capability-separated GitHub Actions pipeline</strong> (<code>activation &rarr; agent &rarr; detection &rarr; safe_outputs &rarr; conclusion</code>) where the LLM job holds zero write tokens.<br>
-    &bull; <strong>Microsoft Agent 365 &amp; Azure SRE Agent:</strong> Enterprise security &amp; ops plane—Purview DSPM for AI (<code>AIInvokeAgent</code>/<code>AIExecuteTool</code>), Defender <code>CloudAppEvents</code>, and Azure SRE Agent correlating Azure Monitor <code>TraceId</code> incidents with GitHub PRs in Review Mode.
+    <strong>Evidence provenance:</strong> Every verified control is evaluated directly from live GitHub REST APIs for the selected Enterprise, Organization, and Repository settings — never from local YAML or source-code analysis.
+    Controls outside the selected scope or lacking plan/token permissions are transparently marked <code>NOT_ASSESSED</code> and excluded from the verified score. Collection errors: <strong>{len(data['collection_errors'])}</strong>.
   </div>
 
   <div class="section-hdr">
-    <span>Stage-by-Stage Assessment Scorecard (Click any Stage Card to filter)</span>
-    <span style="font-size:12px;color:var(--muted);font-weight:500;">Persistent HTML + Markdown + CSV + JSON generated by Start-GitHubInitialAssessment.ps1</span>
+    <span>Stage-by-Stage Settings Audit Scorecard (Click any Stage Card to filter)</span>
+    <span style="font-size:12px;color:var(--muted);font-weight:500;">Persistent HTML + Excel (.xlsx) + Markdown + CSV + JSON generated by Start-GitHubInitialAssessment.ps1</span>
   </div>
   <div class="stage-grid">
     {''.join(stage_cards_html)}
   </div>
 
-  <div class="section-hdr"><span>GitHub Well-Architected 5-Pillar Breakdown (Click any Pillar to filter)</span></div>
+  <div class="section-hdr"><span>GitHub Well-Architected Pillar Breakdown (Click any Pillar to filter)</span></div>
   <div class="pil-grid">
     {''.join(pillar_cards_html)}
   </div>
@@ -2246,7 +2324,7 @@ class LiveWellArchitectedAssessor:
         <option value="ALL">All WAF Pillars</option>
         <option value="Governance">Governance</option>
         <option value="Application Security">Application Security</option>
-        <option value="Automation">Automation</option>
+        <option value="Architecture">Architecture</option>
         <option value="Productivity">Productivity</option>
         <option value="Collaboration">Collaboration</option>
       </select>

@@ -19,7 +19,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from gh_governance.api import GitHubApiClient
 from gh_governance.authentication import PERMISSIONS_MATRIX, AuthProvider
@@ -138,6 +138,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_waf.add_argument("--out-dir", default="docs/assessment", help="Output directory for MD/JSON/CSV/HTML")
     p_waf.add_argument("--mock", action="store_true", help="Use offline snapshot instead of live GitHub API")
+    p_waf.add_argument(
+        "--stage",
+        choices=["1", "2", "3", "all"],
+        default="all",
+        help="Run a single live assessment stage (1=Enterprise, 2=Organization, 3=Repository+Export) or all stages",
+    )
+    p_waf.add_argument(
+        "--state-file",
+        default="",
+        help="Optional JSON state file to persist collected stage snapshots across interactive stage runs",
+    )
 
     return parser
 
@@ -338,11 +349,102 @@ def main(argv: Optional[List[str]] = None) -> int:
         if not args.owner:
             parser.error("waf-assess requires --owner.")
         assessor = LiveWellArchitectedAssessor(client=client, repo_root=Path(args.config_dir).resolve().parent)
+        use_mock = args.mock or (client is None)
+        stage_arg = getattr(args, "stage", "all")
+        state_path = Path(args.state_file) if getattr(args, "state_file", "") else None
+
+        if stage_arg in {"1", "2", "3"} and not use_mock:
+            snap: Dict[str, Any] = {}
+            if state_path and state_path.exists():
+                snap = json.loads(state_path.read_text(encoding="utf-8"))
+            else:
+                snap = {
+                    "mode": "live_github_api",
+                    "enterprise": {},
+                    "owner": args.owner,
+                    "repo": args.repo,
+                    "owner_type": "User",
+                    "org": None,
+                    "org_rulesets": [],
+                    "org_props": [],
+                    "org_copilot": {},
+                    "org_model_policies": {},
+                    "org_coding_agent": {},
+                    "org_actions_permissions": {},
+                    "org_workflow_permissions": {},
+                    "org_code_security": [],
+                    "org_admins": [],
+                    "org_gh_priv_paths": [],
+                    "repo_meta": {},
+                    "rulesets": [],
+                    "actions_permissions": {},
+                    "workflow_permissions": {},
+                    "environments": [],
+                    "repo_hooks": [],
+                    "repo_runners": [],
+                    "remote_paths": [],
+                    "workflow_files": [],
+                    "collection_errors": [],
+                }
+
+            assessor.collection_errors = list(snap.get("collection_errors") or [])
+            if stage_arg == "1":
+                snap["enterprise"] = assessor.collect_enterprise_snapshot(args.enterprise)
+            elif stage_arg == "2":
+                snap.update(assessor.collect_organization_snapshot(args.owner))
+            elif stage_arg == "3":
+                snap.update(assessor.collect_repository_snapshot(args.owner, args.repo))
+            snap["collection_errors"] = list(assessor.collection_errors)
+
+            if state_path:
+                state_path.parent.mkdir(parents=True, exist_ok=True)
+                state_path.write_text(json.dumps(snap, indent=2), encoding="utf-8")
+
+            report = assessor.assess(
+                enterprise=args.enterprise,
+                owner=args.owner,
+                repo=args.repo,
+                use_mock=False,
+                snapshot=snap,
+            )
+            stage_prefix = f"Stage {stage_arg}:"
+            stage_checks = [c.to_dict() for c in report.checks if c.stage.startswith(stage_prefix)]
+            if stage_arg == "3":
+                paths = LiveWellArchitectedAssessor.export_reports(report, args.out_dir)
+                print(
+                    json.dumps(
+                        {
+                            "stage": stage_arg,
+                            "enterprise": args.enterprise,
+                            "target": f"{args.owner}/{args.repo}" if args.repo else args.owner,
+                            "mode": report.mode,
+                            "checks": stage_checks,
+                            "summary": report.summary,
+                            "outputs": {k: str(v) for k, v in paths.items()},
+                        },
+                        indent=2,
+                    )
+                )
+            else:
+                print(
+                    json.dumps(
+                        {
+                            "stage": stage_arg,
+                            "enterprise": args.enterprise,
+                            "target": f"{args.owner}/{args.repo}" if args.repo else args.owner,
+                            "mode": report.mode,
+                            "checks": stage_checks,
+                        },
+                        indent=2,
+                    )
+                )
+            return 0
+
         report = assessor.assess(
             enterprise=args.enterprise,
             owner=args.owner,
             repo=args.repo,
-            use_mock=args.mock or (client is None),
+            use_mock=use_mock,
         )
         paths = LiveWellArchitectedAssessor.export_reports(report, args.out_dir)
         print(

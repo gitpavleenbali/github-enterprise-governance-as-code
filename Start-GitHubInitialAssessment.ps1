@@ -140,39 +140,43 @@ function Invoke-NativeWithSpinner {
     param(
         [string]$Executable,
         [string[]]$Arguments,
-        [string]$Activity
+        [string]$Activity,
+        [string[]]$StatusMessages = @(
+            'Querying live GitHub REST APIs',
+            'Evaluating governance settings and verdicts',
+            'Compiling assessment evidence'
+        )
     )
 
     $job = Start-Job -ScriptBlock {
-        param($NativeExecutable, $NativeArguments, $PythonPath)
+        param($NativeExecutable, $NativeArguments, $PythonPath, $Token)
         $env:PYTHONPATH = $PythonPath
+        if (-not [string]::IsNullOrWhiteSpace($Token)) {
+            $env:GITHUB_FINE_GRAINED_TOKEN = $Token
+        }
         & $NativeExecutable @NativeArguments
         if ($LASTEXITCODE -ne 0) {
             throw "Assessment engine exited with code $LASTEXITCODE."
         }
-    } -ArgumentList $Executable, (,$Arguments), $env:PYTHONPATH
+    } -ArgumentList $Executable, (,$Arguments), $env:PYTHONPATH, $env:GITHUB_FINE_GRAINED_TOKEN
 
     $frames = @('|', '/', '-', '\')
-    $statusMessages = @(
-        'Collecting live GitHub API evidence',
-        'Inspecting repository and configuration evidence',
-        'Evaluating staged controls and provenance',
-        'Generating JSON, CSV, Markdown, and HTML reports'
-    )
     $frameIndex = 0
     $startedAt = Get-Date
 
     try {
         while ((Get-Job -Id $job.Id).State -in @('NotStarted', 'Running')) {
             $elapsedSeconds = ((Get-Date) - $startedAt).TotalSeconds
-            $statusIndex = [Math]::Min([int]($elapsedSeconds / 2), $statusMessages.Count - 1)
-            Write-Host ("`r  [{0}] {1}: {2}" -f $frames[$frameIndex % $frames.Count], $Activity, $statusMessages[$statusIndex]) -NoNewline -ForegroundColor Cyan
+            $statusIndex = [Math]::Min([int]($elapsedSeconds / 1.5), $StatusMessages.Count - 1)
+            $line = ("`r  [{0}] {1}: {2}" -f $frames[$frameIndex % $frames.Count], $Activity, $StatusMessages[$statusIndex]).PadRight(96)
+            Write-Host $line -NoNewline -ForegroundColor Cyan
             $frameIndex++
-            Start-Sleep -Milliseconds 120
+            Start-Sleep -Milliseconds 100
         }
 
         $completedJob = Get-Job -Id $job.Id
-        Write-Host ("`r  [OK] {0} completed in {1:n1}s.                                           " -f $Activity, ((Get-Date) - $startedAt).TotalSeconds) -ForegroundColor Green
+        $doneLine = ("`r  [OK] {0} completed in {1:n1}s." -f $Activity, ((Get-Date) - $startedAt).TotalSeconds).PadRight(96)
+        Write-Host $doneLine -ForegroundColor Green
         $output = @(Receive-Job -Job $completedJob)
         if ($completedJob.State -ne 'Completed') {
             $reason = if ($completedJob.ChildJobs[0].JobStateInfo.Reason) {
@@ -185,6 +189,45 @@ function Invoke-NativeWithSpinner {
         return $output
     } finally {
         Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Write-StageFindings {
+    param(
+        [string]$StageTitle,
+        [object[]]$StageChecks
+    )
+
+    $stPass = @($StageChecks | Where-Object { $_.verdict -eq 'PASS' }).Count
+    $stWarn = @($StageChecks | Where-Object { $_.verdict -eq 'WARN' }).Count
+    $stFail = @($StageChecks | Where-Object { $_.verdict -eq 'FAIL' }).Count
+    $stNA   = @($StageChecks | Where-Object { $_.verdict -eq 'NOT_ASSESSED' }).Count
+    $stOrg  = @($StageChecks | Where-Object { $_.verdict -eq 'ORG_UPGRADE_REQUIRED' }).Count
+
+    Write-Host "`n  +--------------------------------------------------------------------------------------------+" -ForegroundColor DarkCyan
+    Write-Host ("  | RESULTS: {0,-81} |" -f $StageTitle) -ForegroundColor Yellow
+    Write-Host ("  | Controls: {0,2} | PASS: {1,2} | WARN: {2,2} | FAIL: {3,2} | NOT_ASSESSED: {4,2} | ORG_UPGRADE: {5,2}      |" -f $StageChecks.Count, $stPass, $stWarn, $stFail, $stNA, $stOrg) -ForegroundColor Cyan
+    Write-Host "  +--------------------------------------------------------------------------------------------+" -ForegroundColor DarkCyan
+
+    foreach ($c in $StageChecks) {
+        $vColor = switch ($c.verdict) {
+            'PASS'                 { 'Green' }
+            'WARN'                 { 'Yellow' }
+            'CONFIG_READY'         { 'Blue' }
+            'NOT_ASSESSED'         { 'DarkGray' }
+            'ORG_UPGRADE_REQUIRED' { 'Magenta' }
+            default                { 'Red' }
+        }
+        $navInfo = if ($c.nav_path) { " [$($c.nav_path)]" } else { "" }
+        Write-Host ("  [{0,-20}] {1,-10} | {2,-20} | {3}{4}" -f $c.verdict, $c.check_id, $c.pillar, $c.control_name, $navInfo) -ForegroundColor $vColor
+        if ($c.verdict -ne 'PASS') {
+            Write-Host ("     * Current State : {0}" -f $c.current_state) -ForegroundColor Gray
+            Write-Host ("     * Gap / Reason  : {0}" -f $c.what_is_missing) -ForegroundColor Yellow
+            if ($c.verdict -in @('FAIL', 'WARN')) {
+                Write-Host ("     * Action Needed : {0}" -f $c.feedback_and_remediation) -ForegroundColor White
+                Write-Host ("     * CLI / Fix     : {0}" -f $c.cli_or_iac_fix) -ForegroundColor DarkCyan
+            }
+        }
     }
 }
 
@@ -300,11 +343,11 @@ if (-not $OfflineMock) {
         if ($launchBrowserAuth) {
             Write-Host "  -> Opening GitHub Browser Sign-In window (gh auth login --web)..." -ForegroundColor Cyan
             Write-Host "     Complete the one-time browser prompt; this script will continue automatically." -ForegroundColor Gray
-            & gh auth login --hostname $Hostname --git-protocol https --web -s "repo,read:org,workflow,read:enterprise"
+            & gh auth login --hostname $Hostname --git-protocol https --web -s "repo,read:org,admin:org,workflow,read:enterprise"
             $liveToken = (& gh auth token --hostname $Hostname 2>$null)
         }
     } elseif ($InteractiveLogin) {
-        Write-Host "  [OK] Reusing existing GitHub CLI authentication." -ForegroundColor Green
+        Write-Host "  [OK] Reusing existing GitHub CLI authentication (no browser login popup needed)." -ForegroundColor Green
     }
 
     if ([string]::IsNullOrWhiteSpace($liveToken)) {
@@ -322,6 +365,7 @@ if (-not $OfflineMock) {
     $userObj = Invoke-RestMethod -Method Get -Uri "https://api.github.com/user" -Headers $headers -TimeoutSec 15
     $activeAccount = $userObj.login
     $adminOrganizations = @()
+    $memberOrganizations = @()
     $organizationQuery = @'
 query {
   viewer {
@@ -342,6 +386,11 @@ query {
                 Where-Object { $_.viewerCanAdminister -eq $true } |
                 ForEach-Object { $_.login }
         )
+        $memberOrganizations = @(
+            $organizationResult.data.viewer.organizations.nodes |
+                Where-Object { $_.viewerCanAdminister -ne $true } |
+                ForEach-Object { $_.login }
+        )
     } else {
         $membershipsResp = Invoke-RestMethod -Method Get -Uri "https://api.github.com/user/memberships/orgs?state=active&per_page=100" -Headers $headers -TimeoutSec 30
         $adminOrganizations = @(
@@ -349,9 +398,14 @@ query {
                 Where-Object { $_.role -eq 'admin' -and $_.state -eq 'active' } |
                 ForEach-Object { $_.organization.login }
         )
+        $memberOrganizations = @(
+            $membershipsResp |
+                Where-Object { $_.role -ne 'admin' -and $_.state -eq 'active' } |
+                ForEach-Object { $_.organization.login }
+        )
     }
 
-    $userReposResp = Invoke-RestMethod -Method Get -Uri "https://api.github.com/user/repos?affiliation=owner,organization_member,collaborator&visibility=all&per_page=100&sort=updated" -Headers $headers -TimeoutSec 30
+    $userReposResp = Invoke-RestMethod -Method Get -Uri "https://api.github.com/user/repos?affiliation=owner,organization_member&visibility=all&per_page=100&sort=updated" -Headers $headers -TimeoutSec 30
     $adminRepositories = @($userReposResp | Where-Object { $_.permissions.admin -eq $true })
 
     $enterpriseCandidates = @()
@@ -369,34 +423,44 @@ query {
 }
 '@
     $enterpriseJson = (& gh api graphql -f query=$enterpriseQuery 2>$null) -join "`n"
-    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($enterpriseJson)) {
+    $enterpriseQueryExit = $LASTEXITCODE
+    $global:LASTEXITCODE = 0
+    if ($enterpriseQueryExit -eq 0 -and -not [string]::IsNullOrWhiteSpace($enterpriseJson)) {
         $enterpriseResult = $enterpriseJson | ConvertFrom-Json
         $enterpriseCandidates = @(
             $enterpriseResult.data.viewer.enterprises.nodes |
                 Where-Object { $_.viewerIsAdmin -eq $true }
         )
     } else {
-        Write-Host "  [INFO] Enterprise Admin scope was not detectable. Continuing with Organization/Repository role detection; grant read:enterprise separately to enable Enterprise discovery." -ForegroundColor Yellow
+        Write-Host "  [INFO] Enterprise Admin scope was not detectable on current token (Stage 1 will note Enterprise requirements)." -ForegroundColor Yellow
+        Write-Host "         Tip: run 'gh auth refresh -h $Hostname -s read:enterprise,admin:org' to unlock full Enterprise/Org admin APIs." -ForegroundColor DarkGray
     }
 
     if ([string]::IsNullOrWhiteSpace($Enterprise) -and -not [string]::IsNullOrWhiteSpace($env:GITHUB_ENTERPRISE_SLUG)) {
         $Enterprise = $env:GITHUB_ENTERPRISE_SLUG.Trim()
     }
-    if ([string]::IsNullOrWhiteSpace($Enterprise) -and $enterpriseCandidates.Count -eq 1) {
-        $Enterprise = $enterpriseCandidates[0].slug
-    } elseif ([string]::IsNullOrWhiteSpace($Enterprise) -and $enterpriseCandidates.Count -gt 1) {
-        if (-not $isInteractiveSession) {
+    if ([string]::IsNullOrWhiteSpace($Enterprise) -and $enterpriseCandidates.Count -gt 0) {
+        if ($enterpriseCandidates.Count -eq 1 -and -not $isInteractiveSession) {
+            $Enterprise = $enterpriseCandidates[0].slug
+        } elseif ($isInteractiveSession) {
+            Write-Host "`n  Step 1/3 - Select GitHub Enterprise to audit for '$activeAccount':" -ForegroundColor Cyan
+            Write-Host "    [0] Skip Enterprise audit" -ForegroundColor Yellow
+            for ($e = 0; $e -lt $enterpriseCandidates.Count; $e++) {
+                Write-Host ("    [{0}] {1} ({2})" -f ($e + 1), $enterpriseCandidates[$e].slug, $enterpriseCandidates[$e].name) -ForegroundColor White
+            }
+            $enterpriseChoice = Read-Host "  ? Select Enterprise [0-$($enterpriseCandidates.Count)] [Press Enter for [1] '$($enterpriseCandidates[0].slug)']"
+            if ([string]::IsNullOrWhiteSpace($enterpriseChoice)) {
+                $Enterprise = $enterpriseCandidates[0].slug
+            } elseif ($enterpriseChoice -eq '0') {
+                $Enterprise = ''
+            } elseif ($enterpriseChoice -match '^\d+$' -and [int]$enterpriseChoice -ge 1 -and [int]$enterpriseChoice -le $enterpriseCandidates.Count) {
+                $Enterprise = $enterpriseCandidates[[int]$enterpriseChoice - 1].slug
+            } else {
+                throw "A valid Enterprise selection (0-$($enterpriseCandidates.Count)) is required."
+            }
+        } else {
             throw "Multiple Enterprise admin scopes were detected. Pass -Enterprise <enterprise-slug>."
         }
-        Write-Host "`n  Enterprise admin scopes detected for '$activeAccount':" -ForegroundColor Cyan
-        for ($e = 0; $e -lt $enterpriseCandidates.Count; $e++) {
-            Write-Host ("    [{0}] {1} ({2})" -f ($e + 1), $enterpriseCandidates[$e].slug, $enterpriseCandidates[$e].name) -ForegroundColor White
-        }
-        $enterpriseChoice = Read-Host "  ? Select customer Enterprise [1-$($enterpriseCandidates.Count)]"
-        if ($enterpriseChoice -notmatch '^\d+$' -or [int]$enterpriseChoice -lt 1 -or [int]$enterpriseChoice -gt $enterpriseCandidates.Count) {
-            throw "A valid Enterprise selection is required."
-        }
-        $Enterprise = $enterpriseCandidates[[int]$enterpriseChoice - 1].slug
     }
 
     $enterpriseOrgNames = $null
@@ -405,50 +469,57 @@ query {
             $enterpriseOrgs = Invoke-RestMethod -Method Get -Uri "https://api.github.com/enterprises/$Enterprise/organizations?per_page=100" -Headers $headers -TimeoutSec 30
             $enterpriseOrgNames = @($enterpriseOrgs | ForEach-Object { $_.login })
         } catch {
-            Write-Warning "  Enterprise '$Enterprise' was detected/supplied, but organization enumeration is unavailable with the current token."
+            Write-Host "  [INFO] Enterprise '$Enterprise' organization list is unavailable with the current token." -ForegroundColor Yellow
         }
     }
 
-    $organizationCandidates = if ($null -ne $enterpriseOrgNames) {
+    # Build role-aware Organization / Account choices strictly for the signed-in user
+    $ownerChoices = @()
+    $orgSourceList = if ($null -ne $enterpriseOrgNames) {
         @($adminOrganizations | Where-Object { $enterpriseOrgNames -contains $_ })
     } else {
         @($adminOrganizations)
     }
-    $organizationCandidates = @($organizationCandidates)
-    if ($organizationCandidates.Count -eq 0) {
-        $organizationCandidates = @(
-            $adminRepositories |
-                ForEach-Object { $_.owner.login } |
-                Select-Object -Unique
-        )
+    foreach ($orgLogin in @($orgSourceList)) {
+        if (-not [string]::IsNullOrWhiteSpace($orgLogin)) {
+            $ownerChoices += [PSCustomObject]@{ Login = $orgLogin; Role = 'Organization Admin'; IsOrg = $true }
+        }
     }
+    foreach ($orgLogin in @($memberOrganizations)) {
+        if (-not [string]::IsNullOrWhiteSpace($orgLogin) -and ($null -eq $enterpriseOrgNames -or $enterpriseOrgNames -contains $orgLogin)) {
+            $ownerChoices += [PSCustomObject]@{ Login = $orgLogin; Role = 'Organization Member'; IsOrg = $true }
+        }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($activeAccount)) {
+        $ownerChoices += [PSCustomObject]@{ Login = $activeAccount; Role = 'Personal Account (Repo Admin)'; IsOrg = $false }
+    }
+
+    $organizationCandidates = @($ownerChoices | ForEach-Object { $_.Login })
 
     if ([string]::IsNullOrWhiteSpace($Owner)) {
-        if ($organizationCandidates.Count -eq 1) {
-            $Owner = $organizationCandidates[0]
-        } elseif ($organizationCandidates.Count -gt 1 -and $isInteractiveSession) {
-            Write-Host "`n  Organization admin scopes detected for '$activeAccount':" -ForegroundColor Cyan
-            for ($i = 0; $i -lt $organizationCandidates.Count; $i++) {
-                Write-Host ("    [{0}] {1}" -f ($i + 1), $organizationCandidates[$i]) -ForegroundColor White
+        if ($ownerChoices.Count -eq 0) {
+            throw "No accessible GitHub Organization or Personal Account scope was detected."
+        } elseif ($isInteractiveSession) {
+            Write-Host "`n  Step 2/3 - Select GitHub Organization or Account to audit for '$activeAccount':" -ForegroundColor Cyan
+            for ($i = 0; $i -lt $ownerChoices.Count; $i++) {
+                Write-Host ("    [{0}] {1} ({2})" -f ($i + 1), $ownerChoices[$i].Login, $ownerChoices[$i].Role) -ForegroundColor White
             }
-            $ownerChoice = Read-Host "  ? Select customer Organization [1-$($organizationCandidates.Count)]"
-            if ($ownerChoice -notmatch '^\d+$' -or [int]$ownerChoice -lt 1 -or [int]$ownerChoice -gt $organizationCandidates.Count) {
-                throw "A valid Organization selection is required."
+            $ownerChoice = Read-Host "  ? Select Organization / Account [1-$($ownerChoices.Count)] [Press Enter for [1] '$($ownerChoices[0].Login)']"
+            if ([string]::IsNullOrWhiteSpace($ownerChoice)) {
+                $Owner = $ownerChoices[0].Login
+            } elseif ($ownerChoice -match '^\d+$' -and [int]$ownerChoice -ge 1 -and [int]$ownerChoice -le $ownerChoices.Count) {
+                $Owner = $ownerChoices[[int]$ownerChoice - 1].Login
+            } else {
+                throw "A valid Organization/Account selection (1-$($ownerChoices.Count)) is required."
             }
-            $Owner = $organizationCandidates[[int]$ownerChoice - 1]
-        } elseif ($organizationCandidates.Count -gt 1) {
-            throw "Multiple Organization admin scopes were detected. Pass -Owner <customer-org>."
         } else {
-            throw "No Enterprise, Organization, or organization-owned Repository admin scope was detected."
+            $Owner = $ownerChoices[0].Login
         }
-    } elseif (
-        $organizationCandidates -notcontains $Owner -and
-        -not @($adminRepositories | Where-Object { $_.owner.login -eq $Owner })
-    ) {
-        throw "Owner '$Owner' is not within the detected Organization or Repository admin scope for '$activeAccount'."
+    } elseif ($organizationCandidates -notcontains $Owner) {
+        throw "Owner '$Owner' is not within the detected scope for '$activeAccount'."
     }
 
-    if ($null -ne $enterpriseOrgNames -and $enterpriseOrgNames -notcontains $Owner) {
+    if ($null -ne $enterpriseOrgNames -and ($adminOrganizations -contains $Owner -or $memberOrganizations -contains $Owner) -and $enterpriseOrgNames -notcontains $Owner) {
         throw "Organization '$Owner' does not belong to Enterprise '$Enterprise'."
     }
 
@@ -456,15 +527,18 @@ query {
         throw "Use either -Repo or -SkipRepositoryAssessment, not both."
     }
 
+    $selectedIsOrg = ($adminOrganizations -contains $Owner) -or ($memberOrganizations -contains $Owner)
+
     if (-not $SkipRepositoryAssessment) {
         $repositoryCandidates = @()
-        if ($adminOrganizations -contains $Owner) {
+        if ($selectedIsOrg) {
             $organizationRepositoriesQuery = @'
 query($login: String!) {
   organization(login: $login) {
     repositories(first: 100, orderBy: {field: UPDATED_AT, direction: DESC}) {
       nodes {
         name
+        visibility
         viewerPermission
         isArchived
       }
@@ -482,9 +556,18 @@ query($login: String!) {
                 )
             }
         } else {
+            # Strictly list ONLY repositories owned by this user account (never collaborator/external repos)
+            $ownedReposResp = Invoke-RestMethod -Method Get -Uri "https://api.github.com/user/repos?affiliation=owner&visibility=all&sort=updated&per_page=100" -Headers $headers -TimeoutSec 30
             $repositoryCandidates = @(
-                $adminRepositories |
-                    Where-Object { $_.owner.login -eq $Owner }
+                $ownedReposResp |
+                    Where-Object { $_.owner.login -eq $Owner } |
+                    ForEach-Object {
+                        [PSCustomObject]@{
+                            name       = $_.name
+                            visibility = if ($_.visibility) { $_.visibility } elseif ($_.private) { 'private' } else { 'public' }
+                            isArchived = [bool]$_.archived
+                        }
+                    }
             )
         }
         if ($repositoryCandidates.Count -eq 0) {
@@ -493,25 +576,26 @@ query($login: String!) {
                 $repoListUri = if ($ownerMetadata.type -eq 'Organization') {
                     "https://api.github.com/orgs/$Owner/repos?type=all&sort=updated&per_page=100"
                 } else {
-                    "https://api.github.com/users/$Owner/repos?type=all&sort=updated&per_page=100"
+                    "https://api.github.com/users/$Owner/repos?type=owner&sort=updated&per_page=100"
                 }
                 $reposResp = Invoke-RestMethod -Method Get -Uri $repoListUri -Headers $headers -TimeoutSec 30
-                $repositoryCandidates = @($reposResp)
+                $repositoryCandidates = @($reposResp | Where-Object { $_.owner.login -eq $Owner })
             } catch {
                 Write-Host "  [INFO] Repository choices could not be enumerated for '$Owner'. Repository assessment will be skipped unless -Repo is supplied." -ForegroundColor Yellow
                 $repositoryCandidates = @()
             }
         }
-        Write-Host ("  [OK] Repository choices scoped to '{0}': {1}" -f $Owner, $repositoryCandidates.Count) -ForegroundColor Green
+        Write-Host ("  [OK] Repositories owned by '{0}': {1}" -f $Owner, $repositoryCandidates.Count) -ForegroundColor Green
 
         if ([string]::IsNullOrWhiteSpace($Repo) -and $isInteractiveSession) {
-            Write-Host "`n  Optional Repository assessment under '$Owner':" -ForegroundColor Cyan
-            Write-Host "    [0] Skip repository assessment" -ForegroundColor Yellow
+            Write-Host "`n  Step 3/3 - Optional Repository Settings Audit under '$Owner':" -ForegroundColor Cyan
+            Write-Host "    [0] Skip repository assessment (audit Enterprise & Organization settings only)" -ForegroundColor Yellow
             for ($j = 0; $j -lt $repositoryCandidates.Count; $j++) {
+                $visTag = if ($repositoryCandidates[$j].visibility) { " [$($repositoryCandidates[$j].visibility.ToString().ToLower())]" } else { '' }
                 $archiveTag = if ($repositoryCandidates[$j].isArchived) { ' (archived)' } else { '' }
-                Write-Host ("    [{0}] {1}{2}" -f ($j + 1), $repositoryCandidates[$j].name, $archiveTag) -ForegroundColor White
+                Write-Host ("    [{0}] {1}{2}{3}" -f ($j + 1), $repositoryCandidates[$j].name, $visTag, $archiveTag) -ForegroundColor White
             }
-            $repoChoice = Read-Host "  ? Select [0-$($repositoryCandidates.Count)] [Press Enter to skip]"
+            $repoChoice = Read-Host "  ? Select Repository [0-$($repositoryCandidates.Count)] [Press Enter to skip]"
             if ([string]::IsNullOrWhiteSpace($repoChoice) -or $repoChoice -eq '0') {
                 $Repo = ''
             } elseif ($repoChoice -match '^\d+$' -and [int]$repoChoice -ge 1 -and [int]$repoChoice -le $repositoryCandidates.Count) {
@@ -530,7 +614,7 @@ query($login: String!) {
         try {
             $repoValidation = Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/$Owner/$Repo" -Headers $headers -TimeoutSec 15
         } catch {
-            throw "Repository '$Owner/$Repo' could not be read with the current login. Select another repository or press 0 to skip Stage 4."
+            throw "Repository '$Owner/$Repo' could not be read with the current login. Select another repository or press 0 to skip Stage 3."
         }
         if ($repoValidation.owner.login -ne $Owner) {
             throw "Repository scope validation failed for '$Owner/$Repo'."
@@ -562,12 +646,13 @@ query($login: String!) {
 }
 
 # =============================================================================
-# STAGES 1-3: ENTERPRISE, ORGANIZATION, AND OPTIONAL REPOSITORY SETTINGS AUDIT
+# STAGES 1-3: TRUE STAGE-BY-STAGE LIVE SETTINGS AUDIT (ENTERPRISE -> ORG -> REPO)
 # =============================================================================
 $env:PYTHONPATH = Join-Path $repoRoot 'src'
 $resolvedOutDir = Join-Path $repoRoot $OutDir
+$stageStateFile = Join-Path ([System.IO.Path]::GetTempPath()) ("gh-waf-state-{0}.json" -f [guid]::NewGuid().ToString('N'))
 
-$cliArgs = @(
+$baseCliArgs = @(
     '-m', 'gh_governance.cli',
     '--config-dir', (Join-Path $repoRoot 'config'),
     'waf-assess',
@@ -576,80 +661,136 @@ $cliArgs = @(
     '--repo', $Repo,
     '--out-dir', $resolvedOutDir
 )
-if ($OfflineMock) { $cliArgs += '--mock' }
+if ($OfflineMock) { $baseCliArgs += '--mock' }
 
-Show-AssessmentStageGate `
-    -Stage 'Stage 1' `
-    -Title 'Customer Enterprise Settings and AI Controls Audit' `
-    -Checks @(
-        'Confirm the selected Organization belongs to the selected Enterprise.'
-        'Review Enterprise administrator count and administrative scope.'
-        'Inspect Enterprise Actions allowlisting and full-SHA pinning policy.'
-        'Inspect Enterprise-enforced code-security configurations.'
-        'Read billing and AI-credit usage visibility without changing budgets.'
-        'Inspect Enterprise Copilot model, feature, and custom-agent source settings.'
-    ) `
-    -Evidence @(
-        'GET /enterprises/{enterprise}/organizations'
-        'GET /enterprises/{enterprise}/admins'
-        'GET /enterprises/{enterprise}/actions/permissions'
-        'GET /enterprises/{enterprise}/code-security/configurations'
-        'GET /enterprises/{enterprise}/settings/billing/*'
-        'GET /enterprises/{enterprise}/copilot/model-policies'
-        'GET /enterprises/{enterprise}/copilot/feature-policies'
-        'GET /enterprises/{enterprise}/copilot/custom-agents/source'
-    ) `
-    -Files @(
-        'Start-GitHubInitialAssessment.ps1 (stage orchestration and approval gate)'
-        'src/gh_governance/cli.py (waf-assess command routing)'
-        'src/gh_governance/governance/waf_assessor.py (live collection and verdicts)'
-    )
+try {
+    # --- STAGE 1: ENTERPRISE SETTINGS & AI CONTROLS ---
+    Show-AssessmentStageGate `
+        -Stage 'Stage 1' `
+        -Title 'Customer Enterprise Settings and AI Controls Audit' `
+        -Checks @(
+            'Confirm the selected Organization belongs to the selected Enterprise.'
+            'Review Enterprise administrator count and administrative scope.'
+            'Inspect Enterprise Actions allowlisting and full-SHA pinning policy.'
+            'Inspect Enterprise-enforced code-security configurations.'
+            'Read billing and AI-credit usage visibility without changing budgets.'
+            'Inspect Enterprise Copilot model, feature, and custom-agent source settings.'
+        ) `
+        -Evidence @(
+            'GET /enterprises/{enterprise}/organizations'
+            'GET /enterprises/{enterprise}/admins'
+            'GET /enterprises/{enterprise}/actions/permissions'
+            'GET /enterprises/{enterprise}/code-security/configurations'
+            'GET /enterprises/{enterprise}/settings/billing/*'
+            'GET /enterprises/{enterprise}/copilot/model-policies'
+            'GET /enterprises/{enterprise}/copilot/feature-policies'
+            'GET /enterprises/{enterprise}/copilot/custom-agents/source'
+        ) `
+        -Files @(
+            'Start-GitHubInitialAssessment.ps1 (Stage 1 orchestration)'
+            'src/gh_governance/cli.py (waf-assess --stage 1)'
+            'src/gh_governance/governance/waf_assessor.py (collect_enterprise_snapshot)'
+        )
 
-Show-AssessmentStageGate `
-    -Stage 'Stage 2' `
-    -Title 'Customer Organization Settings Audit' `
-    -Checks @(
-        'Review Organization base repository permissions and public-repository creation rights.'
-        'Inspect repository custom-property schema and active Organization rulesets.'
-        'Count Organization owners and review Actions defaults.'
-        'Inspect Organization Copilot billing, model policy, and coding-agent permissions.'
-        'Inspect Organization code-security configurations.'
-    ) `
-    -Evidence @(
-        'GET /orgs/{org}'
-        'GET /orgs/{org}/rulesets'
-        'GET /orgs/{org}/properties/schema'
-        'GET /orgs/{org}/members?role=admin'
-        'GET /orgs/{org}/actions/permissions*'
-        'GET /orgs/{org}/copilot/*'
-        'GET /orgs/{org}/code-security/configurations'
-    ) `
-    -Files @(
-        'src/gh_governance/governance/waf_assessor.py'
-        'No local organization YAML is used as customer evidence'
-    )
+    if (-not $OfflineMock) {
+        $stage1Args = $baseCliArgs + @('--stage', '1', '--state-file', $stageStateFile)
+        $stage1Out = Invoke-NativeWithSpinner `
+            -Executable $pythonExe `
+            -Arguments $stage1Args `
+            -Activity 'Stage 1 (Enterprise Settings & AI Controls)' `
+            -StatusMessages @(
+                'Checking Enterprise organizations and administrators',
+                'Querying Enterprise Actions & Code Security configurations',
+                'Querying Enterprise Copilot model, feature, and agent policies'
+            )
+        $stage1Obj = ($stage1Out -join "`n") | ConvertFrom-Json
+        Write-StageFindings -StageTitle 'Stage 1: Enterprise Settings and AI Controls Audit' -StageChecks $stage1Obj.checks
+    }
 
-Show-AssessmentStageGate `
-    -Stage 'Stage 3' `
-    -Title 'Optional Customer Repository Settings Audit' `
-    -Checks @(
-        $(if ($Repo) { "Review visibility, default branch, merge strategy, wiki, and branch cleanup for $Owner/$Repo." } else { 'Repository assessment was skipped; all Repository controls will be NOT_ASSESSED.' })
-        'Inspect repository rulesets, Actions token defaults, environments, and SHA-pinning enforcement.'
-        'Inspect secret scanning, push protection, validity checks, and Dependabot security updates.'
-        'Inspect live webhook TLS posture without reading secrets.'
-    ) `
-    -Evidence @(
-        $(if ($Repo) { 'GET /repos/{owner}/{repo}' } else { 'No repository API calls will be made.' })
-        $(if ($Repo) { 'GET /repos/{owner}/{repo}/rulesets and /actions/permissions*' } else { 'Repository scope_not_selected evidence marker' })
-        $(if ($Repo) { 'GET /repos/{owner}/{repo}/environments and /hooks' } else { 'Repository controls remain NOT_ASSESSED' })
-    ) `
-    -Files @(
-        'src/gh_governance/governance/waf_assessor.py'
-        $(if ($Repo) { 'Selected customer repository settings APIs only; no source files are read' } else { 'No repository APIs or files are read' })
-    )
+    # --- STAGE 2: ORGANIZATION SETTINGS ---
+    Show-AssessmentStageGate `
+        -Stage 'Stage 2' `
+        -Title 'Customer Organization Settings Audit' `
+        -Checks @(
+            'Review Organization base repository permissions and public-repository creation rights.'
+            'Check Organization Two-Factor Authentication (2FA) enforcement.'
+            'Inspect repository custom-property schema and active Organization rulesets.'
+            'Count Organization owners and review Actions defaults.'
+            'Inspect Organization Copilot billing, model policy, and coding-agent permissions.'
+        ) `
+        -Evidence @(
+            'GET /orgs/{org} (base permission, public repo creation, 2FA)'
+            'GET /orgs/{org}/rulesets'
+            'GET /orgs/{org}/properties/schema'
+            'GET /orgs/{org}/members?role=admin'
+            'GET /orgs/{org}/copilot/*'
+        ) `
+        -Files @(
+            'Start-GitHubInitialAssessment.ps1 (Stage 2 orchestration)'
+            'src/gh_governance/cli.py (waf-assess --stage 2)'
+            'src/gh_governance/governance/waf_assessor.py (collect_organization_snapshot)'
+        )
 
-$jsonOut = Invoke-NativeWithSpinner -Executable $pythonExe -Arguments $cliArgs -Activity "Three-stage settings assessment"
-$summaryObj = $jsonOut | ConvertFrom-Json
+    if (-not $OfflineMock) {
+        $stage2Args = $baseCliArgs + @('--stage', '2', '--state-file', $stageStateFile)
+        $stage2Out = Invoke-NativeWithSpinner `
+            -Executable $pythonExe `
+            -Arguments $stage2Args `
+            -Activity "Stage 2 (Organization Settings: $Owner)" `
+            -StatusMessages @(
+                "Querying Organization settings & 2FA posture for $Owner",
+                "Querying Organization custom properties, rulesets, and admins",
+                "Querying Organization Copilot & security settings"
+            )
+        $stage2Obj = ($stage2Out -join "`n") | ConvertFrom-Json
+        Write-StageFindings -StageTitle "Stage 2: Organization Settings Audit ($Owner)" -StageChecks $stage2Obj.checks
+    }
+
+    # --- STAGE 3: OPTIONAL REPOSITORY SETTINGS & REPORT EXPORT ---
+    Show-AssessmentStageGate `
+        -Stage 'Stage 3' `
+        -Title 'Optional Customer Repository Settings Audit & Report Export' `
+        -Checks @(
+            $(if ($Repo) { "Review visibility, default branch, merge strategy, wiki, and branch cleanup for $Owner/$Repo." } else { 'Repository assessment was skipped; all Repository controls will be NOT_ASSESSED.' })
+            'Inspect repository rulesets, Actions token defaults, environments, and SHA-pinning enforcement.'
+            'Inspect secret scanning, push protection, validity checks, and Dependabot security updates.'
+            'Inspect live webhook TLS posture without reading source code or Git trees.'
+            'Generate persistent HTML, Prefilled Excel (.xlsx), Markdown, CSV, and JSON reports.'
+        ) `
+        -Evidence @(
+            $(if ($Repo) { "GET /repos/$Owner/$Repo" } else { 'No repository API calls will be made.' })
+            $(if ($Repo) { "GET /repos/$Owner/$Repo/rulesets & /actions/permissions*" } else { 'Repository scope_not_selected evidence marker' })
+            $(if ($Repo) { "GET /repos/$Owner/$Repo/environments & /hooks" } else { 'Repository controls remain NOT_ASSESSED' })
+        ) `
+        -Files @(
+            'Start-GitHubInitialAssessment.ps1 (Stage 3 orchestration & artifact links)'
+            'src/gh_governance/cli.py (waf-assess --stage 3)'
+            'src/gh_governance/governance/waf_assessor.py (collect_repository_snapshot + export_reports)'
+        )
+
+    if (-not $OfflineMock) {
+        $stage3Args = $baseCliArgs + @('--stage', '3', '--state-file', $stageStateFile)
+        $jsonOut = Invoke-NativeWithSpinner `
+            -Executable $pythonExe `
+            -Arguments $stage3Args `
+            -Activity $(if ($Repo) { "Stage 3 (Repository Settings: $Owner/$Repo + Reports)" } else { 'Stage 3 (Finalizing Reports)' }) `
+            -StatusMessages @(
+                $(if ($Repo) { "Querying live repository settings for $Owner/$Repo" } else { 'Skipping repository APIs per user choice' }),
+                'Building interactive HTML dashboard & Prefilled Excel (.xlsx) workbook',
+                'Writing Markdown, CSV, and JSON assessment records'
+            )
+        $summaryObj = ($jsonOut -join "`n") | ConvertFrom-Json
+        Write-StageFindings -StageTitle $(if ($Repo) { "Stage 3: Repository Settings Audit ($Owner/$Repo)" } else { 'Stage 3: Repository Settings Audit (Skipped)' }) -StageChecks $summaryObj.checks
+    } else {
+        $jsonOut = Invoke-NativeWithSpinner -Executable $pythonExe -Arguments $baseCliArgs -Activity "Three-stage offline assessment"
+        $summaryObj = ($jsonOut -join "`n") | ConvertFrom-Json
+    }
+} finally {
+    if (Test-Path -LiteralPath $stageStateFile) {
+        Remove-Item -LiteralPath $stageStateFile -Force -ErrorAction SilentlyContinue
+    }
+}
+
 $fullReportPath = Join-Path $resolvedOutDir "well-architected-assessment.json"
 $fullReport = Get-Content $fullReportPath -Raw | ConvertFrom-Json
 
@@ -665,40 +806,10 @@ $histMd   = Join-Path $historyDir "assessment-$safeSlug-$stamp.md"
 Copy-Item -Path (Join-Path $resolvedOutDir "well-architected-assessment.html") -Destination $histHtml -Force
 Copy-Item -Path (Join-Path $resolvedOutDir "well-architected-assessment.md")   -Destination $histMd   -Force
 
-# Group controls by Stage and print each Stage clearly
 $stages = $fullReport.checks | Group-Object -Property stage
-
-foreach ($stageGroup in $stages) {
-    $stChecks = $stageGroup.Group
-    $stPass = @($stChecks | Where-Object { $_.verdict -eq 'PASS' }).Count
-    $stWarn = @($stChecks | Where-Object { $_.verdict -eq 'WARN' }).Count
-    $stFail = @($stChecks | Where-Object { $_.verdict -eq 'FAIL' }).Count
-    $stConfig = @($stChecks | Where-Object { $_.verdict -eq 'CONFIG_READY' }).Count
-    $stNA = @($stChecks | Where-Object { $_.verdict -eq 'NOT_ASSESSED' }).Count
-    $stOrg  = @($stChecks | Where-Object { $_.verdict -eq 'ORG_UPGRADE_REQUIRED' }).Count
-
-    Write-Host "`n------------------------------------------------------------------------------------------------" -ForegroundColor DarkCyan
-    Write-Host (">> {0}" -f $stageGroup.Name) -ForegroundColor Yellow
-    Write-Host ("  Stage Scorecard: {0} Total | {1} PASS | {2} WARN | {3} FAIL | {4} CONFIG_READY | {5} NOT_ASSESSED | {6} ORG_UPGRADE_REQUIRED" -f $stChecks.Count, $stPass, $stWarn, $stFail, $stConfig, $stNA, $stOrg) -ForegroundColor Cyan
-    Write-Host "------------------------------------------------------------------------------------------------" -ForegroundColor DarkCyan
-
-    foreach ($c in $stChecks) {
-        $vColor = switch ($c.verdict) {
-            'PASS'                 { 'Green' }
-            'WARN'                 { 'Yellow' }
-            'CONFIG_READY'         { 'Blue' }
-            'NOT_ASSESSED'         { 'DarkGray' }
-            'ORG_UPGRADE_REQUIRED' { 'Magenta' }
-            default                { 'Red' }
-        }
-        $navInfo = if ($c.nav_path) { " [$($c.nav_path)]" } else { "" }
-        Write-Host ("  [{0,-20}] {1,-10} | {2,-20} | {3}{4}" -f $c.verdict, $c.check_id, $c.pillar, $c.control_name, $navInfo) -ForegroundColor $vColor
-        if ($c.verdict -ne 'PASS') {
-            Write-Host ("     * Current State : {0}" -f $c.current_state) -ForegroundColor Gray
-            Write-Host ("     * What's Missing: {0}" -f $c.what_is_missing) -ForegroundColor Yellow
-            Write-Host ("     * Action Needed : {0}" -f $c.feedback_and_remediation) -ForegroundColor White
-            Write-Host ("     * CLI / IaC Fix : {0}" -f $c.cli_or_iac_fix) -ForegroundColor DarkCyan
-        }
+if ($OfflineMock) {
+    foreach ($stageGroup in $stages) {
+        Write-StageFindings -StageTitle $stageGroup.Name -StageChecks $stageGroup.Group
     }
 }
 
@@ -763,3 +874,4 @@ if ($OpenHtmlReport -and (-not $NoBrowser) -and (Test-Path $htmlReportFile)) {
     Write-Host "`n  -> Opening interactive HTML Assessment Report in default browser..." -ForegroundColor Cyan
     Start-Process $htmlReportFile
 }
+$global:LASTEXITCODE = 0
