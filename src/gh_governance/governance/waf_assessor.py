@@ -2162,8 +2162,13 @@ class LiveWellArchitectedAssessor:
   .filter-bar input, .filter-bar select {{ padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 12.5px; background: #fff; }}
   .filter-bar input {{ min-width: 250px; }}
   .reset-btn {{ padding: 6px 11px; border: 1px solid var(--border); border-radius: 6px; background: #f6f8fa; font-size: 12px; font-weight: 600; cursor: pointer; }}
-  .table-wrap {{ overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }}
-  table {{ width: 100%; border-collapse: collapse; font-size: 12.2px; }}
+  .scroll-hint {{ margin: -4px 0 8px; color: var(--muted); font-size: 11.5px; font-weight: 600; text-align: right; }}
+  .table-wrap {{ max-height: 70vh; overflow: auto; scrollbar-gutter: stable both-edges; overscroll-behavior: contain; background: var(--card); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }}
+  .table-wrap::-webkit-scrollbar {{ width: 14px; height: 14px; }}
+  .table-wrap::-webkit-scrollbar-track {{ background: #eaeef2; border-radius: 8px; }}
+  .table-wrap::-webkit-scrollbar-thumb {{ background: #6e7781; border: 3px solid #eaeef2; border-radius: 8px; }}
+  .table-wrap::-webkit-scrollbar-thumb:hover {{ background: var(--blue); }}
+  table {{ width: 100%; min-width: 1900px; border-collapse: collapse; font-size: 12.2px; }}
   th, td {{ padding: 10px 11px; border-bottom: 1px solid #eaeef2; text-align: left; vertical-align: top; }}
   th {{ background: #f0f4f8; font-weight: 700; color: var(--navy); position: sticky; top: 0; z-index: 2; }}
   tr.assess-row:hover {{ background: #f8fafc; }}
@@ -2188,7 +2193,7 @@ class LiveWellArchitectedAssessor:
   .copy-btn {{ background: rgba(255,255,255,0.14); color: #fff; border: none; border-radius: 4px; padding: 2px 7px; font-size: 10.5px; cursor: pointer; }}
   .copy-btn:hover {{ background: rgba(255,255,255,0.28); }}
   .doc-link {{ font-size: 11px; color: var(--blue); text-decoration: none; font-weight: 600; }}
-  @media print {{ .topbar, .filter-bar, .copy-btn {{ display: none !important; }} body {{ padding: 0; background: #fff; }} }}
+  @media print {{ .topbar, .filter-bar, .scroll-hint, .copy-btn {{ display: none !important; }} body {{ padding: 0; background: #fff; }} .table-wrap {{ max-height: none; overflow: visible; }} table {{ min-width: 0; }} }}
 </style>
 </head>
 <body>
@@ -2321,6 +2326,7 @@ class LiveWellArchitectedAssessor:
     <div id="rowCount" style="font-size:12px;font-weight:700;color:var(--navy);">Showing {s['total_controls']} of {s['total_controls']} controls</div>
   </div>
 
+  <div class="scroll-hint">&#8596; Use the horizontal scrollbar below the table to view all assessment columns.</div>
   <div class="table-wrap">
     <table>
       <thead>
