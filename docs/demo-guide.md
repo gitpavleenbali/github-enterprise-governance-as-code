@@ -52,7 +52,7 @@ cd github-enterprise-governance-as-code
 
 ### Educational Terminal Stage Gates
 
-Before each Stage 1–5 assessment, the wizard pauses so administrators can learn what is about to be checked:
+Before each Stage 1–3 assessment, the wizard pauses so administrators can learn what is about to be checked:
 
 ```text
 ------------------------------------------------------------------------------------------------
@@ -86,7 +86,7 @@ Press **Enter** or **Y** to continue. Enter **N** to stop before that stage. For
 Every time you run `.\Start-GitHubInitialAssessment.ps1`, it prints the color-coded 6-stage terminal report **AND** writes permanent files to disk so your assessment record stays available even after you close the terminal:
 
 1. **Interactive HTML Executive Scorecard:** `docs/assessment/well-architected-assessment.html`
-   - Includes Stage 1–5 progress cards, 5-Pillar Well-Architected breakdown, live Verdict/Stage/Pillar search filters, 1-click copyable CLI/IaC remediation commands, XLSX/CSV/MD/JSON download buttons, and a **Print / Save as PDF** button.
+   - Includes Enterprise, Organization, and Repository settings progress cards, 5-Pillar Well-Architected breakdown, live Verdict/Stage/Pillar search filters, 1-click copyable remediation commands, XLSX/CSV/MD/JSON download buttons, and a **Print / Save as PDF** button.
 2. **Permanent Markdown Assessment Report:** `docs/assessment/well-architected-assessment.md`
 3. **Prefilled Native Excel Workbook:** `docs/assessment/well-architected-assessment.xlsx`
    - Summary sheet with scope, score, verdict totals, and clickable links.

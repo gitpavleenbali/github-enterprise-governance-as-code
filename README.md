@@ -55,7 +55,7 @@ Once you have reviewed the governance layers above, any administrator can run th
 
 Every live control includes an `evidence_source`. Only customer GitHub API and customer repository-tree evidence produce scored `PASS`/`WARN`/`FAIL` verdicts. This checkout's YAML/IaC files are not used as customer evidence. Unavailable evidence produces `NOT_ASSESSED`.
 
-Before each Stage 1–5 execution, the terminal explains what will be assessed and which live evidence will be used, then asks `Continue with Stage N? [Y/n]`. Use `-AutoApprove` only for unattended automation.
+Before each Stage 1–3 execution, the terminal explains what will be assessed and which live evidence will be used, then asks `Continue with Stage N? [Y/n]`. Use `-AutoApprove` only for unattended automation.
 
 #### How Customers Run the Assessment on Their Own GitHub Account (Full Details in [`docs/demo-guide.md`](docs/demo-guide.md)):
 ```powershell
@@ -174,7 +174,7 @@ Binds directly to your authenticated GitHub account via Browser OAuth (`gh auth 
 
 **Generated Customer-Shareable Assessment Artifacts in [`docs/assessment/`](docs/assessment/):**
 - [`docs/assessment/well-architected-assessment.html`](docs/assessment/well-architected-assessment.html) — Standalone interactive HTML Scorecard (also live on GitHub Pages)
-- [`docs/assessment/well-architected-assessment.md`](docs/assessment/well-architected-assessment.md) — Executive Verdict Summary & 50-Control Matrix
+- [`docs/assessment/well-architected-assessment.md`](docs/assessment/well-architected-assessment.md) — Executive Verdict Summary & Enterprise/Organization/Repository Settings Matrix
 - [`docs/assessment/well-architected-assessment.xlsx`](docs/assessment/well-architected-assessment.xlsx) — Prefilled native Excel workbook with editable remediation tracking columns
 - [`docs/assessment/well-architected-assessment.csv`](docs/assessment/well-architected-assessment.csv) — UTF-8 BOM CSV spreadsheet ready to open in Microsoft Excel
 - [`docs/assessment/well-architected-assessment.json`](docs/assessment/well-architected-assessment.json) — Machine-readable JSON payload

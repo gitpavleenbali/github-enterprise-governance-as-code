@@ -76,7 +76,8 @@ def test_exported_reports_expose_provenance_and_stage_scores(tmp_path) -> None:
     }
     assert "Evidence provenance" in html
     assert "CONFIG_READY" in html
-    assert "Stage 1" in html and "Stage 4" in html
+    assert "Stage 1" in html and "Stage 3" in html
+    assert "Stage 4" not in html
     assert "Provenance note" in markdown
     assert workbook.sheetnames == ["Summary", "Controls", "Collection Errors"]
     controls = workbook["Controls"]
@@ -243,12 +244,16 @@ steps:
     assert report.summary["not_assessed"] > 0
     assert not any("/git/trees/" in endpoint for endpoint in customer_client.calls)
     assert not any("/git/blobs/" in endpoint for endpoint in customer_client.calls)
-    out_of_scope_checks = {
-        check.check_id
-        for check in report.checks
-        if check.evidence_source == "out_of_scope_code_analysis"
-    }
-    assert {"REPO-WAF-16", "REPO-WAF-20", "ORG-WAF-09", "AI-WAF-02"} <= out_of_scope_checks
+    returned_check_ids = {check.check_id for check in report.checks}
+    assert {
+        "REPO-WAF-16",
+        "REPO-WAF-20",
+        "ORG-WAF-09",
+        "AI-WAF-02",
+        "ARC-WAF-01",
+        "OBS-WAF-01",
+        "OBS-WAF-02",
+    }.isdisjoint(returned_check_ids)
 
     organization_only_report = assessor.assess(
         enterprise="octo-enterprise",
@@ -263,6 +268,4 @@ steps:
     assert repository_checks
     assert all(check.verdict == "NOT_ASSESSED" for check in repository_checks)
     repository_sources = {check.evidence_source for check in repository_checks}
-    assert repository_sources <= {"scope_not_selected", "out_of_scope_code_analysis"}
-    assert "scope_not_selected" in repository_sources
-    assert "out_of_scope_code_analysis" in repository_sources
+    assert repository_sources == {"scope_not_selected"}

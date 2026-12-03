@@ -14,10 +14,11 @@
        - Never asks you to type a password, token, or username into the script.
        - Reuses an existing GitHub CLI session and launches the official Browser Sign-In Window (`gh auth login --web`) only when needed.
        - Detects Enterprise, Organization, and Repository admin roles, then selects the highest customer scope the current token can prove.
-    3. Stages 1–5 — 50-Control Live GitHub Well-Architected & Zero Trust Assessment:
-       - Stages 1–4 use supported customer GitHub Enterprise, Organization, Repository, and Git-tree APIs.
-       - Unsupported or permission-restricted controls are NOT_ASSESSED; this checkout's YAML files are never substituted.
-       - Stage 5 requires a separate Azure live assessment and is NOT_ASSESSED here.
+    3. Stages 1–3 — Live GitHub Settings Audit:
+       - Stage 1 audits Enterprise settings and Enterprise AI controls.
+       - Stage 2 audits Organization settings.
+       - Stage 3 optionally audits Repository settings.
+       - Source code, Git trees, policy files, and Azure resources are outside scope.
     4. Dual Output — Live Terminal Tables + Permanent Record Files on Disk:
        - Prints formatted Stage-by-Stage tables and remediation commands in the terminal.
        - Saves permanent records that persist across terminal sessions:
@@ -413,6 +414,7 @@ query {
     } else {
         @($adminOrganizations)
     }
+    $organizationCandidates = @($organizationCandidates)
     if ($organizationCandidates.Count -eq 0) {
         $organizationCandidates = @(
             $adminRepositories |
@@ -560,7 +562,7 @@ query($login: String!) {
 }
 
 # =============================================================================
-# STAGES 1-5: EXECUTE 50-CONTROL WELL-ARCHITECTED & ZERO TRUST ENGINE
+# STAGES 1-3: ENTERPRISE, ORGANIZATION, AND OPTIONAL REPOSITORY SETTINGS AUDIT
 # =============================================================================
 $env:PYTHONPATH = Join-Path $repoRoot 'src'
 $resolvedOutDir = Join-Path $repoRoot $OutDir
@@ -578,13 +580,14 @@ if ($OfflineMock) { $cliArgs += '--mock' }
 
 Show-AssessmentStageGate `
     -Stage 'Stage 1' `
-    -Title 'Customer Enterprise Settings, Security, Actions, and Billing' `
+    -Title 'Customer Enterprise Settings and AI Controls Audit' `
     -Checks @(
         'Confirm the selected Organization belongs to the selected Enterprise.'
         'Review Enterprise administrator count and administrative scope.'
         'Inspect Enterprise Actions allowlisting and full-SHA pinning policy.'
         'Inspect Enterprise-enforced code-security configurations.'
         'Read billing and AI-credit usage visibility without changing budgets.'
+        'Inspect Enterprise Copilot model, feature, and custom-agent source settings.'
     ) `
     -Evidence @(
         'GET /enterprises/{enterprise}/organizations'
@@ -592,6 +595,9 @@ Show-AssessmentStageGate `
         'GET /enterprises/{enterprise}/actions/permissions'
         'GET /enterprises/{enterprise}/code-security/configurations'
         'GET /enterprises/{enterprise}/settings/billing/*'
+        'GET /enterprises/{enterprise}/copilot/model-policies'
+        'GET /enterprises/{enterprise}/copilot/feature-policies'
+        'GET /enterprises/{enterprise}/copilot/custom-agents/source'
     ) `
     -Files @(
         'Start-GitHubInitialAssessment.ps1 (stage orchestration and approval gate)'
@@ -601,26 +607,7 @@ Show-AssessmentStageGate `
 
 Show-AssessmentStageGate `
     -Stage 'Stage 2' `
-    -Title 'Enterprise AI Controls: Copilot, Models, Features, and Custom Agents' `
-    -Checks @(
-        'Check whether Copilot model availability is fail-closed by default.'
-        'Collect Enterprise Copilot feature-policy evidence.'
-        'Verify the Enterprise custom-agent source binding.'
-        'Separate MCP, privacy, content-exclusion, and repository-content checks as NOT_ASSESSED when no settings API exists.'
-    ) `
-    -Evidence @(
-        'GET /enterprises/{enterprise}/copilot/model-policies'
-        'GET /enterprises/{enterprise}/copilot/feature-policies'
-        'GET /enterprises/{enterprise}/copilot/custom-agents/source'
-    ) `
-    -Files @(
-        'src/gh_governance/governance/waf_assessor.py'
-        'No .github-private or source-code content is read by this settings assessment'
-    )
-
-Show-AssessmentStageGate `
-    -Stage 'Stage 3' `
-    -Title 'Customer Organization Governance' `
+    -Title 'Customer Organization Settings Audit' `
     -Checks @(
         'Review Organization base repository permissions and public-repository creation rights.'
         'Inspect repository custom-property schema and active Organization rulesets.'
@@ -643,8 +630,8 @@ Show-AssessmentStageGate `
     )
 
 Show-AssessmentStageGate `
-    -Stage 'Stage 4' `
-    -Title 'Optional Customer Repository Assessment' `
+    -Stage 'Stage 3' `
+    -Title 'Optional Customer Repository Settings Audit' `
     -Checks @(
         $(if ($Repo) { "Review visibility, default branch, merge strategy, wiki, and branch cleanup for $Owner/$Repo." } else { 'Repository assessment was skipped; all Repository controls will be NOT_ASSESSED.' })
         'Inspect repository rulesets, Actions token defaults, environments, and SHA-pinning enforcement.'
@@ -661,25 +648,7 @@ Show-AssessmentStageGate `
         $(if ($Repo) { 'Selected customer repository settings APIs only; no source files are read' } else { 'No repository APIs or files are read' })
     )
 
-Show-AssessmentStageGate `
-    -Stage 'Stage 5' `
-    -Title 'Azure ARC, Agent 365, Purview, Sentinel, and Azure SRE Agent Boundary' `
-    -Checks @(
-        'Explain that GitHub evidence cannot prove live AKS or ARC runner deployment.'
-        'Explain that Agent 365, Purview DSPM for AI, and Defender evidence require Microsoft security data.'
-        'Explain that Sentinel and Azure SRE Agent evidence require a separate Azure assessment.'
-        'Keep all Stage 5 controls NOT_ASSESSED instead of inferring deployment from IaC files.'
-    ) `
-    -Evidence @(
-        'No Azure API is called by this GitHub-only script.'
-        'No local Bicep, Terraform, KQL, or agent configuration is counted as deployed customer state.'
-    ) `
-    -Files @(
-        'src/gh_governance/governance/waf_assessor.py (explicit NOT_ASSESSED verdicts)'
-        'Separate Azure assessment workflow required for live Stage 5 evidence'
-    )
-
-$jsonOut = Invoke-NativeWithSpinner -Executable $pythonExe -Arguments $cliArgs -Activity "Stages 1-5 assessment"
+$jsonOut = Invoke-NativeWithSpinner -Executable $pythonExe -Arguments $cliArgs -Activity "Three-stage settings assessment"
 $summaryObj = $jsonOut | ConvertFrom-Json
 $fullReportPath = Join-Path $resolvedOutDir "well-architected-assessment.json"
 $fullReport = Get-Content $fullReportPath -Raw | ConvertFrom-Json

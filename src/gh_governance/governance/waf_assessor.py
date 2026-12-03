@@ -50,14 +50,14 @@ class WafCheckResult:
     def __post_init__(self) -> None:
         if not self.stage:
             stage_map = {
-                "Enterprise": "Stage 1: Enterprise Overview, Policies, Security & Billing",
-                "AI Controls": "Stage 2: Enterprise AI Controls (Agents, Copilot, Spark, Models & MCP)",
-                "Enterprise & AI": "Stage 2: Enterprise AI Controls (Agents, Copilot, Spark, Models & MCP)",
-                "Organization": "Stage 3: Organization Settings (Access, Rulesets, Custom Properties & Copilot)",
-                "Repository": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-                "Observability & SRE": "Stage 5: ARC on Private AKS, Microsoft Agent 365 & Azure SRE Agent",
+                "Enterprise": "Stage 1: Enterprise Settings and AI Controls Audit",
+                "AI Controls": "Stage 1: Enterprise Settings and AI Controls Audit",
+                "Enterprise & AI": "Stage 1: Enterprise Settings and AI Controls Audit",
+                "Organization": "Stage 2: Organization Settings Audit",
+                "Repository": "Stage 3: Repository Settings Audit",
+                "Observability & SRE": "Out of Scope",
             }
-            self.stage = stage_map.get(self.scope, "Stage 4: Repository Settings")
+            self.stage = stage_map.get(self.scope, "Out of Scope")
         if not self.evidence_source:
             live_api_ids = {
                 *(f"REPO-WAF-{index:02d}" for index in range(1, 14)),
@@ -1724,6 +1724,16 @@ class LiveWellArchitectedAssessor:
                         check.current_state = f"Not assessed because GitHub API collection failed: {failed_endpoint}"
                         check.what_is_missing = error
 
+        excluded_settings_assessment_ids = code_analysis_check_ids | {
+            "ARC-WAF-01",
+            "OBS-WAF-01",
+            "OBS-WAF-02",
+        }
+        checks = [
+            check
+            for check in checks
+            if check.check_id not in excluded_settings_assessment_ids
+        ]
         checks.sort(key=lambda c: (c.stage, c.check_id))
         return WafAssessmentReport(
             target_enterprise=enterprise,
@@ -1951,11 +1961,9 @@ class LiveWellArchitectedAssessor:
 
         # Standalone Executive Interactive HTML Assessment Portal
         stage_Meta = [
-            ("Stage 1", "Enterprise Settings & Billing/Licensing", "Enterprise -> Policies / Security / Billing"),
-            ("Stage 2", "Enterprise AI Controls (Agents, Copilot, Models, Spark, MCP)", "AI Controls -> Agents / Copilot / MCP"),
-            ("Stage 3", "Organization Settings & .github-private GitOps Bundle", "Organization Settings -> Access / Security / Copilot"),
-            ("Stage 4", "Repository Settings & .github/ GitOps Policy Service", "Repository Settings -> General / Rules / Security / Environments"),
-            ("Stage 5", "ARC on Private AKS, Microsoft Agent 365 & Azure SRE Agent", "Azure Landing Zone -> AKS / Purview / Sentinel / SRE Agent"),
+            ("Stage 1", "Enterprise Settings & AI Controls Audit", "Enterprise -> Policies / Security / Billing / Copilot"),
+            ("Stage 2", "Organization Settings Audit", "Organization Settings -> Access / Rules / Security / Copilot"),
+            ("Stage 3", "Repository Settings Audit", "Repository Settings -> General / Rules / Actions / Security / Environments"),
         ]
         stage_cards_html = []
         for st_code, st_title, st_sub in stage_Meta:
@@ -2220,12 +2228,10 @@ class LiveWellArchitectedAssessor:
     <div class="filter-group">
       <input type="text" id="qSearch" placeholder="Search ID, control, portal nav path, or remediation..." oninput="applyFilters()">
       <select id="fStage" onchange="applyFilters()">
-        <option value="ALL">All Stages (Stage 1 – Stage 5)</option>
-        <option value="Stage 1">Stage 1: Enterprise &amp; Billing</option>
-        <option value="Stage 2">Stage 2: Enterprise AI Controls</option>
-        <option value="Stage 3">Stage 3: Organization Settings</option>
-        <option value="Stage 4">Stage 4: Repository Settings</option>
-        <option value="Stage 5">Stage 5: ARC on AKS, Agent 365 &amp; SRE</option>
+        <option value="ALL">All Stages (Enterprise / Organization / Repository)</option>
+        <option value="Stage 1">Stage 1: Enterprise Settings &amp; AI Controls</option>
+        <option value="Stage 2">Stage 2: Organization Settings</option>
+        <option value="Stage 3">Stage 3: Repository Settings</option>
       </select>
       <select id="fVerdict" onchange="applyFilters()">
         <option value="ALL">All Verdicts</option>
