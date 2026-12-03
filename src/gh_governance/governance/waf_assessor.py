@@ -1,23 +1,24 @@
 """Live GitHub Well-Architected Framework & Microsoft Zero Trust Assessment Engine.
 
-Connects live via GitHub REST API (X-GitHub-Api-Version: 2026-03-10) to any target owner/org and
-repository (default: gitpavleenbali/github-enterprise-governance-as-code), inspects actual live
-Organization and Repository settings, and evaluates 42 controls across the 5 GitHub Well-Architected
+Connects live via GitHub REST API (X-GitHub-Api-Version: 2026-03-10) to an explicitly selected
+customer Enterprise, Organization, and Repository, and evaluates 50 controls across the 5 GitHub Well-Architected
 Pillars (Governance, Application Security, Architecture, Productivity, Collaboration) plus
 Microsoft Agent 365 Observability and Azure SRE Agent readiness.
 
 Produces:
-  - Per-control Verdicts: PASS | WARN | FAIL | ORG_UPGRADE_REQUIRED
-  - Current Live Value vs Target Well-Architected Recommended State
+  - Per-control Verdicts: PASS | WARN | FAIL | CONFIG_READY | NOT_ASSESSED | ORG_UPGRADE_REQUIRED
+  - Per-control evidence provenance: live GitHub API, repository evidence, or local configuration
   - What Is Missing & Actionable Remediation Feedback (Portal UI + gh api CLI + Terraform)
   - Markdown, JSON, CSV, and standalone HTML outputs in docs/assessment/
 """
 
 from __future__ import annotations
 
+import base64
 import csv
 import html
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,7 +33,7 @@ class WafCheckResult:
     scope: str  # Enterprise | AI Controls | Organization | Repository | Observability & SRE
     pillar: str  # Governance | Application Security | Architecture | Productivity | Collaboration
     control_name: str
-    verdict: str  # PASS | WARN | FAIL | ORG_UPGRADE_REQUIRED
+    verdict: str  # PASS | WARN | FAIL | CONFIG_READY | NOT_ASSESSED | ORG_UPGRADE_REQUIRED
     severity: str  # Critical | High | Medium | Low
     current_state: str
     recommended_state: str
@@ -42,6 +43,7 @@ class WafCheckResult:
     doc_reference: str
     stage: str = ""
     nav_path: str = ""
+    evidence_source: str = ""
 
     def __post_init__(self) -> None:
         if not self.stage:
@@ -54,6 +56,40 @@ class WafCheckResult:
                 "Observability & SRE": "Stage 5: ARC on Private AKS, Microsoft Agent 365 & Azure SRE Agent",
             }
             self.stage = stage_map.get(self.scope, "Stage 4: Repository Settings")
+        if not self.evidence_source:
+            live_api_ids = {
+                *(f"REPO-WAF-{index:02d}" for index in range(1, 14)),
+                "REPO-WAF-15",
+                "REPO-WAF-19",
+                "ORG-WAF-01",
+                "ORG-WAF-02",
+                "ORG-WAF-03",
+                "ORG-WAF-04",
+                "ORG-WAF-07",
+                "ORG-WAF-08",
+            }
+            repository_ids = {
+                "REPO-WAF-16",
+                "REPO-WAF-17",
+                "REPO-WAF-18",
+                "REPO-WAF-20",
+                "REPO-WAF-21",
+                "REPO-WAF-22",
+                "REPO-WAF-23",
+                "AI-WAF-01",
+                "AI-WAF-02",
+            }
+            if self.check_id == "REPO-WAF-14":
+                self.evidence_source = "live_api_and_repository"
+            elif self.check_id in live_api_ids:
+                self.evidence_source = "live_github_api"
+            elif self.check_id in repository_ids:
+                self.evidence_source = "repository_evidence"
+            else:
+                self.evidence_source = "local_configuration"
+
+        if self.evidence_source == "local_configuration" and self.verdict == "PASS":
+            self.verdict = "CONFIG_READY"
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -61,12 +97,14 @@ class WafCheckResult:
 
 @dataclass
 class WafAssessmentReport:
+    target_enterprise: str
     target_owner: str
     target_repo: str
     owner_type: str  # User | Organization
     assessed_at: str
     mode: str  # live_github_api | offline_snapshot
     checks: List[WafCheckResult] = field(default_factory=list)
+    collection_errors: List[Dict[str, str]] = field(default_factory=list)
 
     @property
     def summary(self) -> Dict[str, Any]:
@@ -75,90 +113,253 @@ class WafAssessmentReport:
         warned = sum(1 for c in self.checks if c.verdict == "WARN")
         failed = sum(1 for c in self.checks if c.verdict == "FAIL")
         org_req = sum(1 for c in self.checks if c.verdict == "ORG_UPGRADE_REQUIRED")
+        config_ready = sum(1 for c in self.checks if c.verdict == "CONFIG_READY")
+        not_assessed = sum(1 for c in self.checks if c.verdict == "NOT_ASSESSED")
+        evaluated = passed + warned + failed
 
-        repo_checks = [c for c in self.checks if c.scope == "Repository"]
+        repo_checks = [c for c in self.checks if c.scope == "Repository" and c.verdict in {"PASS", "WARN", "FAIL"}]
         repo_passed = sum(1 for c in repo_checks if c.verdict == "PASS")
-        repo_score = round((repo_passed / len(repo_checks)) * 100, 1) if repo_checks else 0.0
+        repo_warned = sum(1 for c in repo_checks if c.verdict == "WARN")
+        repo_score = round(((repo_passed + 0.5 * repo_warned) / len(repo_checks)) * 100, 1) if repo_checks else 0.0
 
-        overall_score = round(((passed + 0.5 * warned) / total) * 100, 1) if total else 0.0
+        overall_score = round(((passed + 0.5 * warned) / evaluated) * 100, 1) if evaluated else 0.0
+        evidence_sources: Dict[str, int] = {}
+        for check in self.checks:
+            evidence_sources[check.evidence_source] = evidence_sources.get(check.evidence_source, 0) + 1
 
         by_pillar: Dict[str, Dict[str, int]] = {}
         for c in self.checks:
-            p = by_pillar.setdefault(c.pillar, {"PASS": 0, "WARN": 0, "FAIL": 0, "ORG_UPGRADE_REQUIRED": 0, "total": 0})
+            p = by_pillar.setdefault(
+                c.pillar,
+                {
+                    "PASS": 0,
+                    "WARN": 0,
+                    "FAIL": 0,
+                    "CONFIG_READY": 0,
+                    "NOT_ASSESSED": 0,
+                    "ORG_UPGRADE_REQUIRED": 0,
+                    "total": 0,
+                },
+            )
             p[c.verdict] = p.get(c.verdict, 0) + 1
             p["total"] += 1
 
         return {
             "total_controls": total,
+            "evaluated_controls": evaluated,
             "passed": passed,
             "warnings": warned,
             "failed": failed,
+            "configuration_ready": config_ready,
+            "not_assessed": not_assessed,
             "org_upgrade_required": org_req,
             "repository_readiness_score_percent": repo_score,
             "overall_well_architected_score_percent": overall_score,
+            "score_basis": "Only PASS, WARN, and FAIL controls backed by live API or repository evidence are scored.",
+            "evidence_sources": evidence_sources,
             "by_pillar": by_pillar,
         }
 
     def to_dict(self) -> Dict[str, Any]:
+        full_name = (
+            f"{self.target_owner}/{self.target_repo}"
+            if self.target_repo
+            else self.target_owner
+        )
         return {
+            "target_enterprise": self.target_enterprise,
             "target_owner": self.target_owner,
             "target_repo": self.target_repo,
-            "full_name": f"{self.target_owner}/{self.target_repo}",
+            "full_name": full_name,
             "owner_type": self.owner_type,
             "assessed_at": self.assessed_at,
             "mode": self.mode,
+            "collection_errors": self.collection_errors,
             "summary": self.summary,
             "checks": [c.to_dict() for c in self.checks],
         }
 
 
 class LiveWellArchitectedAssessor:
-    """Binds to GitHub REST API (or local repo fallback) to evaluate Org & Repo settings against GitHub WAF."""
+    """Evaluate customer Enterprise, Organization, and Repository settings from live GitHub evidence."""
 
     def __init__(self, client: Optional[GitHubApiClient], repo_root: Optional[Path] = None) -> None:
         self.client = client
         self.repo_root = repo_root or Path.cwd()
+        self.collection_errors: List[Dict[str, str]] = []
 
     def _safe_get(self, endpoint: str, default: Any = None) -> Any:
         if self.client is None:
             return default
         try:
             return self.client.get(endpoint)
-        except GitHubApiError:
+        except GitHubApiError as exc:
+            self.collection_errors.append({"endpoint": endpoint, "error": str(exc)})
             return default
 
-    def collect_live_snapshot(self, owner: str, repo: str) -> Dict[str, Any]:
-        """Query live GitHub REST API for owner (User/Org) and repository settings."""
+    def _safe_get_paginated(self, endpoint: str, default: Any = None) -> Any:
         if self.client is None:
-            return self._default_snapshot(owner, repo, mode="offline_snapshot")
+            return default
+        try:
+            return self.client.get_paginated(endpoint)
+        except GitHubApiError as exc:
+            self.collection_errors.append({"endpoint": endpoint, "error": str(exc)})
+            return default
+
+    def collect_live_snapshot(self, enterprise: str, owner: str, repo: str) -> Dict[str, Any]:
+        """Query live GitHub REST APIs for customer Enterprise, Organization, and Repository settings."""
+        if self.client is None:
+            raise RuntimeError("A live assessment requires an authenticated GitHub API client.")
+
+        self.collection_errors = []
 
         user_or_org = self._safe_get(f"/users/{owner}") or {}
         owner_type = user_or_org.get("type", "User")
         org_data = self._safe_get(f"/orgs/{owner}") if owner_type == "Organization" else None
-        repo_data = self._safe_get(f"/repos/{owner}/{repo}")
-        if not repo_data:
-            return self._default_snapshot(owner, repo, mode="offline_snapshot")
+        repo_data: Dict[str, Any] = {}
+        rulesets: List[Dict[str, Any]] = []
+        actions_perm: Dict[str, Any] = {}
+        workflow_perm: Dict[str, Any] = {}
+        envs: List[str] = []
+        tree_items: List[Dict[str, Any]] = []
+        remote_paths: set[str] = set()
+        workflow_files: List[Dict[str, str]] = []
+        repo_hooks: List[Dict[str, Any]] = []
+        repo_runners: Dict[str, Any] = {}
 
-        rulesets = self._safe_get(f"/repos/{owner}/{repo}/rulesets", [])
-        actions_perm = self._safe_get(f"/repos/{owner}/{repo}/actions/permissions", {})
-        workflow_perm = self._safe_get(f"/repos/{owner}/{repo}/actions/permissions/workflow", {})
-        envs_resp = self._safe_get(f"/repos/{owner}/{repo}/environments", {})
-        envs = [e.get("name") for e in (envs_resp.get("environments") or []) if isinstance(e, dict)]
+        if repo:
+            repo_data = self._safe_get(f"/repos/{owner}/{repo}") or {}
+            if not repo_data:
+                raise RuntimeError(
+                    f"Live repository assessment failed for {owner}/{repo}. "
+                    "The tool will not substitute the offline reference snapshot for a requested live run."
+                )
 
-        default_branch = repo_data.get("default_branch", "main")
-        tree_resp = self._safe_get(f"/repos/{owner}/{repo}/git/trees/{default_branch}?recursive=1", {})
-        remote_paths = {
-            item.get("path", "")
-            for item in (tree_resp.get("tree") or [])
-            if isinstance(item, dict) and item.get("path")
-        }
+            rulesets = self._safe_get(f"/repos/{owner}/{repo}/rulesets", [])
+            actions_perm = self._safe_get(f"/repos/{owner}/{repo}/actions/permissions", {})
+            workflow_perm = self._safe_get(
+                f"/repos/{owner}/{repo}/actions/permissions/workflow", {}
+            )
+            envs_resp = self._safe_get(f"/repos/{owner}/{repo}/environments", {})
+            envs = [
+                e.get("name")
+                for e in (envs_resp.get("environments") or [])
+                if isinstance(e, dict)
+            ]
+
+            default_branch = repo_data.get("default_branch", "main")
+            tree_resp = self._safe_get(
+                f"/repos/{owner}/{repo}/git/trees/{default_branch}?recursive=1", {}
+            )
+            tree_items = [
+                item for item in (tree_resp.get("tree") or []) if isinstance(item, dict)
+            ]
+            remote_paths = {
+                item.get("path", "") for item in tree_items if item.get("path")
+            }
+            for item in tree_items:
+                path = str(item.get("path") or "")
+                sha = str(item.get("sha") or "")
+                if not (
+                    path.startswith(".github/workflows/")
+                    and path.lower().endswith((".yml", ".yaml"))
+                    and sha
+                ):
+                    continue
+                blob = self._safe_get(f"/repos/{owner}/{repo}/git/blobs/{sha}", {})
+                encoded = blob.get("content") if isinstance(blob, dict) else None
+                if not encoded:
+                    continue
+                try:
+                    content = base64.b64decode(
+                        str(encoded).replace("\n", "")
+                    ).decode("utf-8")
+                except (ValueError, UnicodeDecodeError):
+                    self.collection_errors.append(
+                        {
+                            "endpoint": f"/repos/{owner}/{repo}/git/blobs/{sha}",
+                            "error": f"Unable to decode workflow content for {path}.",
+                        }
+                    )
+                    continue
+                workflow_files.append({"path": path, "content": content})
+
+            repo_hooks = self._safe_get(f"/repos/{owner}/{repo}/hooks", [])
+            repo_runners = self._safe_get(
+                f"/repos/{owner}/{repo}/actions/runners", {}
+            )
 
         org_rulesets = self._safe_get(f"/orgs/{owner}/rulesets", []) if owner_type == "Organization" else []
         org_props = self._safe_get(f"/orgs/{owner}/properties/schema", []) if owner_type == "Organization" else []
         org_copilot = self._safe_get(f"/orgs/{owner}/copilot/billing", {}) if owner_type == "Organization" else {}
+        org_model_policies = (
+            self._safe_get(f"/orgs/{owner}/copilot/model-policies", {}) if owner_type == "Organization" else {}
+        )
+        org_coding_agent = (
+            self._safe_get(f"/orgs/{owner}/copilot/coding-agent/permissions", {})
+            if owner_type == "Organization"
+            else {}
+        )
+        org_actions_permissions = (
+            self._safe_get(f"/orgs/{owner}/actions/permissions", {}) if owner_type == "Organization" else {}
+        )
+        org_workflow_permissions = (
+            self._safe_get(f"/orgs/{owner}/actions/permissions/workflow", {})
+            if owner_type == "Organization"
+            else {}
+        )
+        org_code_security = (
+            self._safe_get(f"/orgs/{owner}/code-security/configurations", [])
+            if owner_type == "Organization"
+            else []
+        )
+        org_admins = (
+            self._safe_get_paginated(f"/orgs/{owner}/members?role=admin", [])
+            if owner_type == "Organization"
+            else []
+        )
+        org_gh_priv = (
+            self._safe_get(f"/repos/{owner}/.github-private/git/trees/main?recursive=1", {})
+            if owner_type == "Organization"
+            else {}
+        )
+        org_gh_priv_paths = {
+            item.get("path", "")
+            for item in (org_gh_priv.get("tree") or [])
+            if isinstance(item, dict) and item.get("path")
+        }
+
+        enterprise_data: Dict[str, Any] = {}
+        if enterprise:
+            enterprise_data = {
+                "slug": enterprise,
+                "organizations": self._safe_get_paginated(f"/enterprises/{enterprise}/organizations", []),
+                "admins": self._safe_get_paginated(f"/enterprises/{enterprise}/admins", []),
+                "actions_permissions": self._safe_get(f"/enterprises/{enterprise}/actions/permissions", {}),
+                "audit_log_streams": self._safe_get(f"/enterprises/{enterprise}/audit-log/streams", []),
+                "copilot_model_policies": self._safe_get(
+                    f"/enterprises/{enterprise}/copilot/model-policies", {}
+                ),
+                "copilot_feature_policies": self._safe_get(
+                    f"/enterprises/{enterprise}/copilot/feature-policies", {}
+                ),
+                "copilot_custom_agents_source": self._safe_get(
+                    f"/enterprises/{enterprise}/copilot/custom-agents/source", {}
+                ),
+                "code_security_configurations": self._safe_get(
+                    f"/enterprises/{enterprise}/code-security/configurations", []
+                ),
+                "billing_usage": self._safe_get(
+                    f"/enterprises/{enterprise}/settings/billing/usage/summary", {}
+                ),
+                "ai_credit_usage": self._safe_get(
+                    f"/enterprises/{enterprise}/settings/billing/ai_credit/usage", {}
+                ),
+            }
 
         return {
             "mode": "live_github_api",
+            "enterprise": enterprise_data,
             "owner": owner,
             "repo": repo,
             "owner_type": owner_type,
@@ -166,19 +367,37 @@ class LiveWellArchitectedAssessor:
             "org_rulesets": org_rulesets if isinstance(org_rulesets, list) else [],
             "org_props": org_props if isinstance(org_props, list) else [],
             "org_copilot": org_copilot if isinstance(org_copilot, dict) else {},
+            "org_model_policies": org_model_policies if isinstance(org_model_policies, dict) else {},
+            "org_coding_agent": org_coding_agent if isinstance(org_coding_agent, dict) else {},
+            "org_actions_permissions": (
+                org_actions_permissions if isinstance(org_actions_permissions, dict) else {}
+            ),
+            "org_workflow_permissions": (
+                org_workflow_permissions if isinstance(org_workflow_permissions, dict) else {}
+            ),
+            "org_code_security": org_code_security if isinstance(org_code_security, list) else [],
+            "org_admins": org_admins if isinstance(org_admins, list) else [],
+            "org_gh_priv_paths": sorted(org_gh_priv_paths),
             "repo_meta": repo_data,
             "rulesets": rulesets if isinstance(rulesets, list) else [],
             "actions_permissions": actions_perm if isinstance(actions_perm, dict) else {},
             "workflow_permissions": workflow_perm if isinstance(workflow_perm, dict) else {},
             "environments": envs,
+            "repo_hooks": repo_hooks if isinstance(repo_hooks, list) else [],
+            "repo_runners": (repo_runners.get("runners") or []) if isinstance(repo_runners, dict) else [],
             "remote_paths": sorted(remote_paths),
+            "workflow_files": workflow_files,
+            "collection_errors": list(self.collection_errors),
         }
 
     @staticmethod
-    def _default_snapshot(owner: str, repo: str, mode: str = "offline_snapshot") -> Dict[str, Any]:
-        """Representative snapshot matching live gitpavleenbali/github-enterprise-governance-as-code API output."""
+    def _default_snapshot(
+        enterprise: str, owner: str, repo: str, mode: str = "offline_snapshot"
+    ) -> Dict[str, Any]:
+        """Explicit offline reference snapshot used only when --mock is supplied."""
         return {
             "mode": mode,
+            "enterprise": {"slug": enterprise},
             "owner": owner,
             "repo": repo,
             "owner_type": "User",
@@ -211,10 +430,22 @@ class LiveWellArchitectedAssessor:
             "actions_permissions": {"enabled": True, "allowed_actions": "all", "sha_pinning_required": False},
             "workflow_permissions": {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": False},
             "environments": ["github-pages"],
+            "workflow_files": [],
+            "collection_errors": [],
         }
 
-    def assess(self, owner: str = "gitpavleenbali", repo: str = "github-enterprise-governance-as-code", use_mock: bool = False) -> WafAssessmentReport:
-        snap = self._default_snapshot(owner, repo) if use_mock else self.collect_live_snapshot(owner, repo)
+    def assess(
+        self,
+        enterprise: str,
+        owner: str,
+        repo: str,
+        use_mock: bool = False,
+    ) -> WafAssessmentReport:
+        snap = (
+            self._default_snapshot(enterprise, owner, repo)
+            if use_mock
+            else self.collect_live_snapshot(enterprise, owner, repo)
+        )
         rm = snap["repo_meta"]
         sec = rm.get("security_and_analysis") or {}
         act = snap["actions_permissions"]
@@ -223,17 +454,33 @@ class LiveWellArchitectedAssessor:
         envs = snap["environments"]
         owner_type = snap["owner_type"]
         org = snap["org"] or {}
+        enterprise_data = snap.get("enterprise") or {}
+        failed_endpoints = {
+            item["endpoint"]: item["error"]
+            for item in snap.get("collection_errors", [])
+            if item.get("endpoint") and item.get("error")
+        }
 
-        # Inspect live remote repository tree (via GitHub API) OR local checkout when assessing the local repo
+        # Live mode reads only the selected customer repositories through GitHub APIs.
         remote_paths = set(snap.get("remote_paths") or [])
-        is_local_repo = (f"{owner}/{repo}".lower() == "gitpavleenbali/github-enterprise-governance-as-code")
+        org_private_paths = set(snap.get("org_gh_priv_paths") or [])
+        is_mock_mode = (snap.get("mode") != "live_github_api")
 
         def _has_repo_file(*rel_candidates: str) -> bool:
             for rel in rel_candidates:
                 norm = rel.replace("\\", "/")
                 if norm in remote_paths:
                     return True
-                if is_local_repo and (self.repo_root / norm).exists():
+                if is_mock_mode and (self.repo_root / norm).exists():
+                    return True
+            return False
+
+        def _has_org_private_file(*rel_candidates: str) -> bool:
+            for rel in rel_candidates:
+                norm = rel.replace("\\", "/")
+                if norm in org_private_paths:
+                    return True
+                if is_mock_mode and (self.repo_root / norm).exists():
                     return True
             return False
 
@@ -245,13 +492,11 @@ class LiveWellArchitectedAssessor:
         has_custom_agent = _has_repo_file(".github/agents/governance-assessment-agent.md") or any(
             p.startswith(".github/agents/") and p.endswith(".md") for p in remote_paths
         )
-        has_managed_settings = _has_repo_file(
+        has_managed_settings = _has_org_private_file(
             "copilot/managed-settings.json",
-            "templates/github-private/copilot/managed-settings.json",
         )
-        has_apm_policy = _has_repo_file(
+        has_apm_policy = _has_org_private_file(
             "policies/apm-policy.yaml",
-            "templates/github-private/policies/apm-policy.yaml",
         )
         has_bicep = _has_repo_file("bicep/azure-arc-aks/main.bicep")
         has_arc_diag = _has_repo_file("scripts/arc-aks/Diagnose-ArcRunners.ps1")
@@ -259,19 +504,34 @@ class LiveWellArchitectedAssessor:
         has_gitops_acl = _has_repo_file(".github/acl/access.yml")
         has_gitops_inv = _has_repo_file(".github/compliance/inventory.yml")
         has_gitops_jit_pop = _has_repo_file(".github/policies/jit.yml") and _has_repo_file(".github/policies/pop.yml")
-        has_org_policy_service = _has_repo_file(
+        has_org_policy_service = _has_org_private_file(
             "policies/platformcontext.yml",
-            "templates/github-private/policies/platformcontext.yml",
-        ) and _has_repo_file(
+        ) and _has_org_private_file(
             "policies/mandatory-files.yml",
-            "templates/github-private/policies/mandatory-files.yml",
         )
 
-        # Check workflow SHA pinning in .github/workflows
-        wf_files = list((self.repo_root / ".github" / "workflows").glob("*.yml")) if is_local_repo else []
-        all_wf_sha_pinned = bool(wf_files) and all(
-            "persist-credentials: false" in f.read_text(encoding="utf-8") for f in wf_files
+        workflow_files = snap.get("workflow_files") or []
+        workflow_uses = [
+            reference
+            for workflow in workflow_files
+            for reference in re.findall(
+                r"(?m)^\s*uses:\s*[^@\s]+@([^\s#]+)",
+                str(workflow.get("content") or ""),
+            )
+        ]
+        all_uses_sha_pinned = bool(workflow_uses) and all(
+            re.fullmatch(r"[0-9a-fA-F]{40}", reference) is not None
+            for reference in workflow_uses
         )
+        checkout_workflows = [
+            str(workflow.get("content") or "")
+            for workflow in workflow_files
+            if "actions/checkout@" in str(workflow.get("content") or "")
+        ]
+        checkout_credentials_disabled = all(
+            "persist-credentials: false" in content for content in checkout_workflows
+        )
+        all_wf_sha_pinned = bool(workflow_files) and all_uses_sha_pinned and checkout_credentials_disabled
 
         checks: List[WafCheckResult] = []
 
@@ -287,10 +547,10 @@ class LiveWellArchitectedAssessor:
                 control_name="Repository Visibility & Exposure Control",
                 verdict="WARN" if vis == "public" else "PASS",
                 severity="Medium",
-                current_state=f"visibility={vis} (Public workshop showcase repo)",
+                current_state=f"visibility={vis}",
                 recommended_state="internal or private for enterprise workloads",
-                what_is_missing="Repository is currently public to serve GitHub Pages for the workshop; enterprise production code must be internal/private.",
-                feedback_and_remediation="Keep public only for non-sensitive workshop templates. In enterprise orgs, enforce internal/private visibility via Terraform github_repository and block visibility changes.",
+                what_is_missing="Repository is public; confirm that this matches the customer's data-classification policy.",
+                feedback_and_remediation="For enterprise workloads, prefer internal/private visibility and enforce visibility-change policy at the organization or enterprise layer.",
                 cli_or_iac_fix=f"gh api -X PATCH /repos/{owner}/{repo} -f visibility=private",
                 doc_reference="https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility",
             )
@@ -520,11 +780,15 @@ class LiveWellArchitectedAssessor:
                 scope="Repository",
                 pillar="Application Security",
                 control_name="Actions Full Commit SHA Pinning Policy & Workflow Files",
-                verdict="PASS" if sha_pin_setting else ("WARN" if all_wf_sha_pinned else "FAIL"),
+                verdict=(
+                    "PASS"
+                    if sha_pin_setting and all_wf_sha_pinned
+                    else ("WARN" if all_wf_sha_pinned else "FAIL")
+                ),
                 severity="High",
-                current_state=f"repo_api_sha_pinning_required={str(sha_pin_setting).lower()} (all {len(wf_files)} .github/workflows/*.yml files are 40-char SHA-pinned in code)",
+                current_state=f"repo_api_sha_pinning_required={str(sha_pin_setting).lower()} (live_workflow_files={len(workflow_files)}, all_uses_sha_pinned={str(all_uses_sha_pinned).lower()}, checkout_persist_credentials_false={str(checkout_credentials_disabled).lower()})",
                 recommended_state="sha_pinning_required=true enforced at repo/org API level + 40-char SHAs in YAML",
-                what_is_missing="All workflow YAML files in this repo use 40-char commit SHAs, but the repository API toggle sha_pinning_required is still false.",
+                what_is_missing="Enable the repository/API SHA-pinning policy and ensure every live workflow action reference is pinned to a 40-character commit SHA.",
                 feedback_and_remediation="Turn on sha_pinning_required=true via the Actions Permissions API so no future unpinned @vX tag can be introduced.",
                 cli_or_iac_fix=f"gh api -X PUT /repos/{owner}/{repo}/actions/permissions -F enabled=true -f allowed_actions=all -F sha_pinning_required=true",
                 doc_reference="https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions",
@@ -604,6 +868,13 @@ class LiveWellArchitectedAssessor:
         # PART B: ORGANIZATION & ENTERPRISE WELL-ARCHITECTED SETTINGS (12 CONTROLS)
         # =====================================================================
         is_org = owner_type == "Organization"
+        required_org_properties = {"repository_tier", "data_classification", "cost_center", "ai_agent_eligible"}
+        live_org_properties = {
+            str(item.get("property_name") or item.get("name"))
+            for item in snap.get("org_props", [])
+            if isinstance(item, dict) and (item.get("property_name") or item.get("name"))
+        }
+        org_properties_ready = required_org_properties.issubset(live_org_properties)
         base_perm = org.get("default_repository_permission", "n/a (User account — requires GitHub Organization)")
         checks.append(
             WafCheckResult(
@@ -650,30 +921,59 @@ class LiveWellArchitectedAssessor:
                 scope="Organization",
                 pillar="Governance",
                 control_name="Repository Custom Properties Schema (repository_tier, cost_center, ai_agent_eligible)",
-                verdict="PASS" if is_org else "ORG_UPGRADE_REQUIRED",
+                verdict=("PASS" if org_properties_ready else "FAIL") if is_org else "ORG_UPGRADE_REQUIRED",
                 severity="High",
-                current_state="Declared in config/organizations.yaml & terraform/modules/organization/main.tf (requires GitHub Org API to attach live)",
+                current_state=(
+                    f"live_org_properties={sorted(live_org_properties)}"
+                    if is_org
+                    else "n/a (User account); desired schema exists only in local configuration"
+                ),
                 recommended_state=">=90% active repos tagged with repository_tier, data_classification, cost_center, ai_agent_eligible",
-                what_is_missing="Personal user accounts do not support Organization Custom Properties API (/orgs/{org}/properties/schema).",
+                what_is_missing=(
+                    f"Missing required live properties: {sorted(required_org_properties - live_org_properties)}"
+                    if is_org and not org_properties_ready
+                    else (
+                        "Personal user accounts do not support Organization Custom Properties API (/orgs/{org}/properties/schema)."
+                        if not is_org
+                        else "None — required custom properties exist in the live organization schema."
+                    )
+                ),
                 feedback_and_remediation="Deploy module.organization against the customer's GitHub Organization so rulesets and Cloud Agent policies target repositories dynamically by property.",
                 cli_or_iac_fix="terraform: github_organization_custom_properties.this",
                 doc_reference="https://docs.github.com/en/organizations/managing-organization-settings/managing-custom-properties-for-repositories-in-your-organization",
             )
         )
 
+        live_org_rulesets = snap.get("org_rulesets") or []
+        has_org_push_ruleset = any(
+            isinstance(r, dict) and r.get("target") == "push" and r.get("enforcement") in {"active", "evaluate"}
+            for r in live_org_rulesets
+        )
         checks.append(
             WafCheckResult(
                 check_id="ORG-WAF-04",
                 scope="Organization",
                 pillar="Governance",
                 control_name="Fork-Network Organization Push Rulesets (.pem, .key, .tfstate, Path & Size Guardrails)",
-                verdict="PASS",
+                verdict=("PASS" if has_org_push_ruleset else "FAIL") if is_org else "ORG_UPGRADE_REQUIRED",
                 severity="High",
-                current_state="Configured in config/push-rulesets.yaml (blocks .pem/.key/.pfx/.tfstate & >50MB blobs across fork network)",
+                current_state=(
+                    f"live_org_rulesets_count={len(live_org_rulesets)}, active_push_ruleset={has_org_push_ruleset}"
+                    if is_org
+                    else "n/a (User account — Organization Push Rulesets require a GitHub Organization)"
+                ),
                 recommended_state="Active Organization Push Ruleset protecting all Tier 1 & Tier 2 private/internal repositories and forks",
-                what_is_missing="Ready in config/push-rulesets.yaml; attach to Organization via Rulesets API/UI.",
+                what_is_missing=(
+                    "No active Organization Push Ruleset found via GET /orgs/{org}/rulesets."
+                    if is_org and not has_org_push_ruleset
+                    else (
+                        "Personal user accounts do not support Organization Push Rulesets."
+                        if not is_org
+                        else "None — active Organization Push Ruleset detected."
+                    )
+                ),
                 feedback_and_remediation="Unlike branch rulesets, Push Rulesets automatically propagate across a private/internal repository's entire fork network.",
-                cli_or_iac_fix="See config/push-rulesets.yaml",
+                cli_or_iac_fix="gh api -X POST /orgs/<org>/rulesets --input scripts/json-payloads/org-ruleset-tier1.json",
                 doc_reference="https://docs.github.com/en/organizations/managing-organization-settings/creating-rulesets-for-repositories-in-your-organization#creating-a-push-ruleset",
             )
         )
@@ -743,9 +1043,9 @@ class LiveWellArchitectedAssessor:
                 control_name="Ephemeral ARC Runners on Private AKS (Terraform + Native Bicep + Diagnostic Runbook)",
                 verdict="PASS" if (has_bicep and has_arc_diag) else "FAIL",
                 severity="High",
-                current_state="Validated in both Terraform (terraform/modules/azure-arc-aks/) and Bicep (bicep/azure-arc-aks/main.bicep)",
+                current_state="Terraform/Bicep templates and diagnostic runbook are present in repository evidence; Azure deployment state was not queried",
                 recommended_state="Dedicated private AKS, outbound long-poll, K8s containerMode (no DinD), no Spot VMs, Cilium IMDS block, Key Vault CSI",
-                what_is_missing="None — both Terraform and Bicep templates compile cleanly with zero errors.",
+                what_is_missing="Live AKS, ARC runner scale set, networking, and policy state require a separate Azure assessment.",
                 feedback_and_remediation="Use custom runner images with Actions Archive Cache & Tool Cache in private ACR and keep runner version <=30 days old.",
                 cli_or_iac_fix="az bicep build --file bicep/azure-arc-aks/main.bicep",
                 doc_reference="https://learn.github.com/well-architected/architecture/recommendations/deploying-actions-runner-controller",
@@ -1021,11 +1321,19 @@ class LiveWellArchitectedAssessor:
                 scope="Organization",
                 pillar="Governance",
                 control_name="Org Settings -> Copilot -> Access, Policies, Models & Custom Model (Preview / BYOK)",
-                verdict="PASS",
+                verdict=("PASS" if bool(snap.get("org_copilot")) else "WARN") if is_org else "ORG_UPGRADE_REQUIRED",
                 severity="High",
-                current_state="Implemented in src/gh_governance/copilot/{policies,models}.py & Apply-CopilotAiGovernance.ps1",
+                current_state=(
+                    f"live_org_copilot={json.dumps(snap.get('org_copilot') or {})}"
+                    if is_org
+                    else "n/a (User account — /orgs/{org}/copilot/billing requires a GitHub Organization)"
+                ),
                 recommended_state="Entra-synced team seat assignment, 30d inactive seat reclamation, locked enterprise models & governed BYOK Custom Models",
-                what_is_missing="None in API automation layer.",
+                what_is_missing=(
+                    "None — live organization Copilot billing/policy metadata retrieved."
+                    if is_org and snap.get("org_copilot")
+                    else "Requires a GitHub Organization with Copilot Business/Enterprise enabled."
+                ),
                 feedback_and_remediation="Use GET/PATCH /orgs/{org}/copilot/model-policies and /orgs/{org}/copilot/billing/seats.",
                 cli_or_iac_fix=".\\scripts\\powershell-native\\Apply-CopilotAiGovernance.ps1 -Enterprise enterprise-platform -DryRun",
                 doc_reference="https://docs.github.com/en/enterprise-cloud@latest/rest/copilot/copilot-model-policy-management",
@@ -1036,11 +1344,19 @@ class LiveWellArchitectedAssessor:
                 scope="Organization",
                 pillar="Application Security",
                 control_name="Org Settings -> Copilot -> Custom Instructions, Content Exclusion & Coding Agent (Cloud Agent)",
-                verdict="PASS",
+                verdict=("PASS" if bool(snap.get("org_copilot")) else "WARN") if is_org else "ORG_UPGRADE_REQUIRED",
                 severity="High",
-                current_state="Implemented in src/gh_governance/copilot/agents.py (PUT /orgs/{org}/copilot/coding-agent/permissions)",
+                current_state=(
+                    f"live_org_copilot_seat_management={snap.get('org_copilot', {}).get('seat_management_setting', 'unknown')}"
+                    if is_org
+                    else "n/a (User account — /orgs/{org}/copilot/coding-agent/permissions requires a GitHub Organization)"
+                ),
                 recommended_state="enabled_repositories='selected' (or ai_agent_eligible='true') + inherited org Content Exclusions (**/.env)",
-                what_is_missing="None in API automation layer.",
+                what_is_missing=(
+                    "None — live organization Copilot policy queried."
+                    if is_org and snap.get("org_copilot")
+                    else "Requires a GitHub Organization to configure Organization-level Coding Agent repository allowlists."
+                ),
                 feedback_and_remediation="Enable Copilot Cloud Agent on selected repositories with all 5 PR safety gates enforced.",
                 cli_or_iac_fix="governance copilot plan --environment prod --mock",
                 doc_reference="https://docs.github.com/en/rest/copilot/copilot-coding-agent-management",
@@ -1052,19 +1368,29 @@ class LiveWellArchitectedAssessor:
         # STAGE 4 ADDITIONAL REPOSITORY COPILOT & MODELS CONTROLS — SCREENSHOT 3
         # (Models [Preview], Webhooks, Copilot -> Content exclusion, Code review, Coding agent)
         # =====================================================================
+        live_hooks = snap.get("repo_hooks") or []
+        insecure_hooks = [
+            h.get("id")
+            for h in live_hooks
+            if isinstance(h, dict) and str((h.get("config") or {}).get("insecure_ssl", "0")) != "0"
+        ]
         checks.extend([
             WafCheckResult(
                 check_id="REPO-WAF-19",
                 scope="Repository",
                 pillar="Governance",
                 control_name="Repo Settings -> Code and automation -> Models (Preview) & Webhooks (TLS + Secret)",
-                verdict="PASS",
+                verdict="PASS" if not insecure_hooks else "FAIL",
                 severity="Medium",
-                current_state="Governed via config/ai-models.yaml; zero unauthenticated webhooks on live repo",
-                recommended_state="Enforce TLS verification and mandatory HMAC secret on all webhooks; govern GitHub Models in repo",
-                what_is_missing="None.",
+                current_state=f"live_repo_webhooks_count={len(live_hooks)}, insecure_ssl_webhooks={len(insecure_hooks)}",
+                recommended_state="0 insecure webhooks (enforce TLS verification insecure_ssl='0' and HMAC secret on all webhooks)",
+                what_is_missing=(
+                    "None — 0 insecure webhooks detected via GET /repos/{owner}/{repo}/hooks."
+                    if not insecure_hooks
+                    else f"Webhooks with insecure_ssl enabled: {insecure_hooks}"
+                ),
                 feedback_and_remediation="Prefer GitHub Apps and Azure Event Hubs streaming over unauthenticated repository webhooks.",
-                cli_or_iac_fix="See config/ai-models.yaml & docs/governance-controls.md",
+                cli_or_iac_fix=f"gh api /repos/{owner}/{repo}/hooks",
                 doc_reference="https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks",
                 nav_path="Repo Settings -> Models (Preview) & Webhooks",
             ),
@@ -1145,14 +1471,342 @@ class LiveWellArchitectedAssessor:
             ),
         ])
 
+        check_by_id = {check.check_id: check for check in checks}
+
+        def _endpoint_succeeded(endpoint: str) -> bool:
+            return endpoint not in failed_endpoints
+
+        def _set_live_result(
+            check_id: str,
+            verdict: str,
+            current_state: str,
+            what_is_missing: str,
+            evidence_source: str = "live_github_api",
+        ) -> None:
+            check = check_by_id[check_id]
+            check.verdict = verdict
+            check.current_state = current_state
+            check.what_is_missing = what_is_missing
+            check.evidence_source = evidence_source
+
+        if not use_mock:
+            for check in checks:
+                if check.evidence_source == "local_configuration":
+                    check.verdict = "NOT_ASSESSED"
+                    check.current_state = "Not assessed: no supported live GitHub API evidence was collected."
+                    check.what_is_missing = (
+                        "This control requires additional GitHub portal evidence or a separate platform assessment."
+                    )
+                    check.evidence_source = "not_available_from_github_api"
+
+            for check_id in {"AI-WAF-01", "AI-WAF-02", "ORG-WAF-07", "ORG-WAF-08"}:
+                _set_live_result(
+                    check_id,
+                    "NOT_ASSESSED",
+                    "Not assessed: required live GitHub API evidence was not collected.",
+                    "The endpoint may be unavailable, permission-restricted, or outside the selected scope.",
+                )
+
+            if enterprise:
+                enterprise_orgs_endpoint = f"/enterprises/{enterprise}/organizations"
+                if _endpoint_succeeded(enterprise_orgs_endpoint):
+                    enterprise_orgs = enterprise_data.get("organizations") or []
+                    enterprise_org_logins = {
+                        str(item.get("login") or item.get("name"))
+                        for item in enterprise_orgs
+                        if isinstance(item, dict) and (item.get("login") or item.get("name"))
+                    }
+                    owner_in_enterprise = owner in enterprise_org_logins
+                    _set_live_result(
+                        "ENT-WAF-02",
+                        "PASS" if owner_in_enterprise else "FAIL",
+                        f"enterprise_organizations={sorted(enterprise_org_logins)}, selected_organization={owner}",
+                        (
+                            "None — selected organization belongs to the enterprise."
+                            if owner_in_enterprise
+                            else f"Selected organization '{owner}' was not returned by the enterprise organizations API."
+                        ),
+                    )
+
+                enterprise_admins_endpoint = f"/enterprises/{enterprise}/admins"
+                if _endpoint_succeeded(enterprise_admins_endpoint):
+                    enterprise_admins = enterprise_data.get("admins") or []
+                    admin_count = len(enterprise_admins)
+                    _set_live_result(
+                        "ENT-WAF-03",
+                        "PASS" if 2 <= admin_count <= 5 else "WARN",
+                        f"live_enterprise_admin_count={admin_count}",
+                        (
+                            "None for owner-count posture; Entra SCIM, MFA, and PIM still require identity-provider evidence."
+                            if 2 <= admin_count <= 5
+                            else "Recommended enterprise owner count is 2–5; identity-provider controls require separate evidence."
+                        ),
+                    )
+
+                enterprise_actions_endpoint = f"/enterprises/{enterprise}/actions/permissions"
+                if _endpoint_succeeded(enterprise_actions_endpoint):
+                    ent_actions = enterprise_data.get("actions_permissions") or {}
+                    allowed_actions = ent_actions.get("allowed_actions")
+                    sha_required = ent_actions.get("sha_pinning_required") is True
+                    _set_live_result(
+                        "ENT-WAF-04",
+                        "PASS" if allowed_actions == "selected" and sha_required else "WARN",
+                        f"allowed_actions={allowed_actions}, sha_pinning_required={sha_required}",
+                        (
+                            "None — enterprise Actions allowlist and SHA pinning are enforced."
+                            if allowed_actions == "selected" and sha_required
+                            else "Set allowed_actions='selected' and enforce full commit SHA pinning at enterprise scope."
+                        ),
+                    )
+
+                enterprise_security_endpoint = (
+                    f"/enterprises/{enterprise}/code-security/configurations"
+                )
+                if _endpoint_succeeded(enterprise_security_endpoint):
+                    security_configs = enterprise_data.get("code_security_configurations") or []
+                    enforced_configs = [
+                        config
+                        for config in security_configs
+                        if isinstance(config, dict)
+                        and str(config.get("enforcement") or "").lower()
+                        in {"enforced", "enterprise_enforced"}
+                    ]
+                    _set_live_result(
+                        "ENT-WAF-06",
+                        "PASS" if enforced_configs else "FAIL",
+                        f"live_code_security_configurations={len(security_configs)}, enterprise_enforced={len(enforced_configs)}",
+                        (
+                            "None — at least one enterprise-enforced code security configuration exists."
+                            if enforced_configs
+                            else "No enterprise-enforced code security configuration was returned."
+                        ),
+                    )
+
+                billing_endpoint = f"/enterprises/{enterprise}/settings/billing/usage/summary"
+                ai_credit_endpoint = f"/enterprises/{enterprise}/settings/billing/ai_credit/usage"
+                if _endpoint_succeeded(billing_endpoint) and _endpoint_succeeded(ai_credit_endpoint):
+                    billing_usage = enterprise_data.get("billing_usage") or {}
+                    ai_credit_usage = enterprise_data.get("ai_credit_usage") or {}
+                    _set_live_result(
+                        "ENT-WAF-07",
+                        "WARN",
+                        f"billing_usage_available={bool(billing_usage)}, ai_credit_usage_available={bool(ai_credit_usage)}",
+                        "Live usage was collected, but budget limits, user-level budgets, and cost-center enforcement require explicit policy evidence.",
+                    )
+
+                model_endpoint = f"/enterprises/{enterprise}/copilot/model-policies"
+                if _endpoint_succeeded(model_endpoint):
+                    model_policies = enterprise_data.get("copilot_model_policies") or {}
+                    default_availability = model_policies.get("default_availability")
+                    if isinstance(default_availability, dict):
+                        default_availability = default_availability.get("policy_state")
+                    _set_live_result(
+                        "AIC-WAF-02",
+                        "PASS" if default_availability == "disabled" else "WARN",
+                        f"default_availability={default_availability}, live_model_count={len(model_policies.get('models') or [])}",
+                        (
+                            "None — enterprise model policy uses a fail-closed default."
+                            if default_availability == "disabled"
+                            else "Set default model availability to disabled and explicitly allow approved models."
+                        ),
+                    )
+
+                feature_endpoint = f"/enterprises/{enterprise}/copilot/feature-policies"
+                if _endpoint_succeeded(feature_endpoint):
+                    feature_policies = enterprise_data.get("copilot_feature_policies") or {}
+                    _set_live_result(
+                        "AIC-WAF-04",
+                        "WARN",
+                        f"live_feature_policy_keys={sorted(feature_policies.keys()) if isinstance(feature_policies, dict) else []}",
+                        "Feature policies were collected, but Spark and editor-preview requirements need policy-specific review.",
+                    )
+
+                custom_agents_endpoint = (
+                    f"/enterprises/{enterprise}/copilot/custom-agents/source"
+                )
+                if _endpoint_succeeded(custom_agents_endpoint):
+                    custom_agent_source = (
+                        enterprise_data.get("copilot_custom_agents_source") or {}
+                    )
+                    source_bound = bool(custom_agent_source)
+                    _set_live_result(
+                        "AI-WAF-01",
+                        "PASS" if source_bound and has_managed_settings else "FAIL",
+                        f"custom_agent_source_bound={source_bound}, live_managed_settings_present={has_managed_settings}",
+                        (
+                            "None — enterprise custom-agent source is bound and managed settings exist in the live .github-private repository."
+                            if source_bound and has_managed_settings
+                            else "Bind the enterprise custom-agent source and add copilot/managed-settings.json to the live .github-private repository."
+                        ),
+                        evidence_source="live_api_and_repository",
+                    )
+
+            if is_org:
+                org_admins_endpoint = f"/orgs/{owner}/members?role=admin"
+                if _endpoint_succeeded(org_admins_endpoint):
+                    org_admin_count = len(snap.get("org_admins") or [])
+                    _set_live_result(
+                        "ORG-WAF-05",
+                        "PASS" if 2 <= org_admin_count <= 4 else "WARN",
+                        f"live_organization_admin_count={org_admin_count}",
+                        (
+                            "None for owner-count posture; Security Manager assignments require role-specific evidence."
+                            if 2 <= org_admin_count <= 4
+                            else "Recommended organization owner count is 2–4; verify Security Manager role assignments separately."
+                        ),
+                    )
+
+                org_models_endpoint = f"/orgs/{owner}/copilot/model-policies"
+                org_billing_endpoint = f"/orgs/{owner}/copilot/billing"
+                if _endpoint_succeeded(org_models_endpoint) and _endpoint_succeeded(
+                    org_billing_endpoint
+                ):
+                    org_models = snap.get("org_model_policies") or {}
+                    org_billing = snap.get("org_copilot") or {}
+                    org_default = org_models.get("default_availability")
+                    if isinstance(org_default, dict):
+                        org_default = org_default.get("policy_state")
+                    _set_live_result(
+                        "ORG-WAF-07",
+                        "PASS" if org_billing and org_default in {"disabled", "enabled"} else "WARN",
+                        f"copilot_plan={org_billing.get('plan_type')}, model_default_availability={org_default}",
+                        (
+                            "None — live organization Copilot billing and model policies were collected."
+                            if org_billing
+                            else "No organization Copilot billing entitlement was returned."
+                        ),
+                    )
+
+                org_agent_endpoint = f"/orgs/{owner}/copilot/coding-agent/permissions"
+                if _endpoint_succeeded(org_agent_endpoint):
+                    coding_agent = snap.get("org_coding_agent") or {}
+                    enabled_repositories = coding_agent.get("enabled_repositories")
+                    _set_live_result(
+                        "ORG-WAF-08",
+                        "PASS" if enabled_repositories == "selected" else "WARN",
+                        f"enabled_repositories={enabled_repositories}",
+                        (
+                            "None — Copilot coding agent is limited to selected repositories."
+                            if enabled_repositories == "selected"
+                            else "Limit Copilot coding agent access to selected repositories or an equivalent governed allowlist."
+                        ),
+                    )
+
+            if is_org:
+                _set_live_result(
+                    "AI-WAF-02",
+                    "PASS" if has_apm_policy else "FAIL",
+                    f"live_github_private_apm_policy_present={has_apm_policy}",
+                    (
+                        "None — policies/apm-policy.yaml exists in the live .github-private repository."
+                        if has_apm_policy
+                        else "policies/apm-policy.yaml is missing from the live .github-private repository."
+                    ),
+                    evidence_source="repository_evidence",
+                )
+                _set_live_result(
+                    "ORG-WAF-09",
+                    "PASS" if has_org_policy_service else "FAIL",
+                    f"live_github_private_policy_bundle_present={has_org_policy_service}",
+                    (
+                        "None — required organization policy-service files exist in the live .github-private repository."
+                        if has_org_policy_service
+                        else "Required organization policy-service files are missing from the live .github-private repository."
+                    ),
+                    evidence_source="repository_evidence",
+                )
+            if repo:
+                _set_live_result(
+                    "REPO-WAF-20",
+                    "PASS" if has_copilot_setup and has_custom_agent else "FAIL",
+                    f"live_copilot_setup_present={has_copilot_setup}, live_custom_agent_present={has_custom_agent}",
+                    (
+                        "None — live repository evidence contains Copilot setup steps and a custom agent."
+                        if has_copilot_setup and has_custom_agent
+                        else "The selected repository is missing Copilot setup steps or a custom agent definition."
+                    ),
+                    evidence_source="repository_evidence",
+                )
+
+        if not repo:
+            for check in checks:
+                if check.scope == "Repository":
+                    check.verdict = "NOT_ASSESSED"
+                    check.current_state = "Not assessed: repository scope was skipped by the user."
+                    check.what_is_missing = (
+                        "Select a repository in the wizard or pass --repo to run repository controls."
+                    )
+                    check.evidence_source = "scope_not_selected"
+
+        endpoint_dependencies = {
+            f"/enterprises/{enterprise}/organizations": {"ENT-WAF-02"},
+            f"/enterprises/{enterprise}/admins": {"ENT-WAF-03"},
+            f"/enterprises/{enterprise}/actions/permissions": {"ENT-WAF-04"},
+            f"/enterprises/{enterprise}/code-security/configurations": {"ENT-WAF-06"},
+            f"/enterprises/{enterprise}/settings/billing/usage/summary": {"ENT-WAF-07"},
+            f"/enterprises/{enterprise}/settings/billing/ai_credit/usage": {"ENT-WAF-07"},
+            f"/enterprises/{enterprise}/copilot/model-policies": {"AIC-WAF-02"},
+            f"/enterprises/{enterprise}/copilot/feature-policies": {"AIC-WAF-04"},
+            f"/enterprises/{enterprise}/copilot/custom-agents/source": {"AI-WAF-01"},
+            f"/repos/{owner}/{repo}/rulesets": {"REPO-WAF-03"},
+            f"/repos/{owner}/{repo}/actions/permissions": {"REPO-WAF-14"},
+            f"/repos/{owner}/{repo}/actions/permissions/workflow": {"REPO-WAF-13"},
+            f"/repos/{owner}/{repo}/environments": {"REPO-WAF-15"},
+            f"/repos/{owner}/{repo}/hooks": {"REPO-WAF-19"},
+            f"/repos/{owner}/{repo}/git/blobs/": {"REPO-WAF-14"},
+            f"/repos/{owner}/{repo}/git/trees/": {
+                "REPO-WAF-16",
+                "REPO-WAF-17",
+                "REPO-WAF-18",
+                "REPO-WAF-20",
+                "REPO-WAF-21",
+                "REPO-WAF-22",
+                "REPO-WAF-23",
+                "AI-WAF-01",
+                "AI-WAF-02",
+                "ARC-WAF-01",
+                "OBS-WAF-01",
+            },
+            f"/orgs/{owner}": {"ORG-WAF-01", "ORG-WAF-02"},
+            f"/orgs/{owner}/properties/schema": {"ORG-WAF-03"},
+            f"/orgs/{owner}/rulesets": {"ORG-WAF-04"},
+            f"/orgs/{owner}/members?role=admin": {"ORG-WAF-05"},
+            f"/orgs/{owner}/copilot/model-policies": {"ORG-WAF-07"},
+            f"/orgs/{owner}/copilot/billing": {"ORG-WAF-07"},
+            f"/orgs/{owner}/copilot/coding-agent/permissions": {"ORG-WAF-08"},
+            f"/repos/{owner}/.github-private/git/trees/": {
+                "AI-WAF-01",
+                "AI-WAF-02",
+                "ORG-WAF-09",
+            },
+        }
+        check_by_id = {check.check_id: check for check in checks}
+        for failed_endpoint, error in failed_endpoints.items():
+            for endpoint_prefix, check_ids in endpoint_dependencies.items():
+                matches_dependency = (
+                    failed_endpoint.startswith(endpoint_prefix)
+                    if endpoint_prefix.endswith("/")
+                    else failed_endpoint == endpoint_prefix
+                )
+                if matches_dependency:
+                    for check_id in check_ids:
+                        check = check_by_id.get(check_id)
+                        if check is None or check.verdict == "ORG_UPGRADE_REQUIRED":
+                            continue
+                        check.verdict = "NOT_ASSESSED"
+                        check.current_state = f"Not assessed because GitHub API collection failed: {failed_endpoint}"
+                        check.what_is_missing = error
+
         checks.sort(key=lambda c: (c.stage, c.check_id))
         return WafAssessmentReport(
+            target_enterprise=enterprise,
             target_owner=owner,
             target_repo=repo,
             owner_type=owner_type,
             assessed_at=datetime.now(timezone.utc).isoformat(),
             mode=snap["mode"],
             checks=checks,
+            collection_errors=snap.get("collection_errors", []),
         )
 
     @staticmethod
@@ -1179,6 +1833,7 @@ class LiveWellArchitectedAssessor:
             "control_name",
             "verdict",
             "severity",
+            "evidence_source",
             "current_state",
             "recommended_state",
             "what_is_missing",
@@ -1194,34 +1849,41 @@ class LiveWellArchitectedAssessor:
 
         # Markdown report
         s = data["summary"]
+        passed_ids = [c["check_id"] for c in data["checks"] if c["verdict"] == "PASS"]
+        warning_ids = [c["check_id"] for c in data["checks"] if c["verdict"] == "WARN"]
+        failed_ids = [c["check_id"] for c in data["checks"] if c["verdict"] == "FAIL"]
+        not_assessed_ids = [
+            c["check_id"] for c in data["checks"] if c["verdict"] == "NOT_ASSESSED"
+        ]
         md = [
             f"# GitHub Well-Architected & Microsoft Zero Trust Assessment — `{data['full_name']}`",
             "",
-            f"- **Assessed Target:** `{data['full_name']}` (Account Type: **{data['owner_type']}**)",
-            f"- **Execution Mode:** `{data['mode']}` at `{data['assessed_at']}`",
-            f"- **Overall Well-Architected Readiness Score:** **{s['overall_well_architected_score_percent']}%** (Repository Score: **{s['repository_readiness_score_percent']}%**)",
-            f"- **Verdict Breakdown ({s['total_controls']} Controls):** **{s['passed']} PASS** · **{s['warnings']} WARN** · **{s['failed']} FAIL** · **{s['org_upgrade_required']} ORG_UPGRADE_REQUIRED**",
+            f"- **Assessed Scope:** Enterprise `{data['target_enterprise'] or 'not detected'}` → Organization `{data['target_owner']}` → Repository `{data['target_repo'] or 'skipped'}`",
+            f"- **Owner Type:** **{data['owner_type']}**",
+            f"- **Collection Mode:** `{data['mode']}` at `{data['assessed_at']}`",
+            f"- **Verified Well-Architected Score:** **{s['overall_well_architected_score_percent']}%** across **{s['evaluated_controls']} evaluated controls** (Repository Score: **{s['repository_readiness_score_percent']}%**)",
+            f"- **Score Basis:** {s['score_basis']}",
+            f"- **Verdict Breakdown ({s['total_controls']} Controls):** **{s['passed']} PASS** · **{s['warnings']} WARN** · **{s['failed']} FAIL** · **{s['configuration_ready']} CONFIG_READY** · **{s['not_assessed']} NOT_ASSESSED** · **{s['org_upgrade_required']} ORG_UPGRADE_REQUIRED**",
+            f"- **Evidence Sources:** `{json.dumps(s['evidence_sources'], sort_keys=True)}`",
+            f"- **Collection Errors:** **{len(data['collection_errors'])}**",
+            "",
+            "> **Provenance note:** `live_github_api` means live API collection was used where supported. It does not mean every control is live. Each row identifies its own `evidence_source`; local configuration readiness is reported as `CONFIG_READY` and is excluded from the verified score.",
             "",
             "## Executive Verdict & Key Feedback Summary",
             "",
-            "1. **What Is Working Well (`PASS`):**",
-            "   - Default branch is `main`, `GITHUB_TOKEN` defaults to least-privilege `read-only` with PR approvals blocked, Secret Scanning and Secret Push Protection are active on the live repo, all 9 GitHub Actions workflows use 40-char commit SHA pinning and `persist-credentials: false`, `.github/CODEOWNERS` and `copilot-setup-steps.yml` are in place, and the repository includes validated **Terraform (`v6.13.0`)**, **native Azure Bicep**, **`.github-private` (`managed-settings.json` + `apm-policy.yaml`)**, **Microsoft Agent 365 Observability**, and **Azure SRE Agent** configurations.",
-            "2. **What Needs Remediation on the Live Repository (`FAIL` / `WARN`):**",
-            "   - **`REPO-WAF-03` (Critical — FAIL):** No active branch/tag ruleset is currently attached to the live repository on GitHub (`GET /repos/gitpavleenbali/github-enterprise-governance-as-code/rulesets` returned `[]`). Apply `scripts/json-payloads/org-ruleset-tier1.json` or repository ruleset to block direct pushes and force-pushes to `main`.",
-            "   - **`REPO-WAF-10` & `REPO-WAF-12` (High — FAIL):** `secret_scanning_validity_checks` and `dependabot_security_updates` are currently `disabled` on the live repository.",
-            "   - **`REPO-WAF-04` & `REPO-WAF-05` (Medium/Low — FAIL):** `delete_branch_on_merge` and `web_commit_signoff_required` are `false` on the live repository.",
-            "   - **`REPO-WAF-14` & `REPO-WAF-15` (High — WARN):** Workflow files are SHA-pinned in code, but the repo API setting `sha_pinning_required` is `false`, and only the `github-pages` environment exists (create a protected `prod` environment with `prevent_self_review=true`).",
-            "3. **What Requires a GitHub Enterprise Organization (`ORG_UPGRADE_REQUIRED`):**",
-            "   - Because `gitpavleenbali` is a personal GitHub User account (`type=User`), Organization-only APIs (`default_repository_permission=none`, `members_can_create_public_repositories=false`, and Organization Custom Properties `repository_tier`) require deploying this repo's Terraform/PowerShell modules against a GitHub Enterprise Organization.",
+            f"1. **Verified passes:** {', '.join(f'`{item}`' for item in passed_ids) or 'None'}",
+            f"2. **Warnings requiring review:** {', '.join(f'`{item}`' for item in warning_ids) or 'None'}",
+            f"3. **Verified failures requiring remediation:** {', '.join(f'`{item}`' for item in failed_ids) or 'None'}",
+            f"4. **Not assessed because evidence was unavailable or outside GitHub:** {', '.join(f'`{item}`' for item in not_assessed_ids) or 'None'}",
             "",
             "## Control-by-Control Assessment Matrix",
             "",
-            "| ID | Stage | Portal Nav Path | Pillar | Control | Verdict | Severity | Current Live State | Target WAF State | What Is Missing & Actionable Feedback | CLI / IaC Remediation |",
-            "|---|---|---|---|---|---|---|---|---|---|---|",
+            "| ID | Stage | Portal Nav Path | Pillar | Control | Verdict | Severity | Evidence Source | Current Observed State | Target WAF State | What Is Missing & Actionable Feedback | CLI / IaC Remediation |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         for c in data["checks"]:
             md.append(
-                f"| `{c['check_id']}` | {c.get('stage','')} | `{c.get('nav_path', c['scope'])}` | {c['pillar']} | **{c['control_name']}** | **{c['verdict']}** | {c['severity']} | `{c['current_state']}` | `{c['recommended_state']}` | {c['what_is_missing']} — *{c['feedback_and_remediation']}* | `{c['cli_or_iac_fix']}` |"
+                f"| `{c['check_id']}` | {c.get('stage','')} | `{c.get('nav_path', c['scope'])}` | {c['pillar']} | **{c['control_name']}** | **{c['verdict']}** | {c['severity']} | `{c['evidence_source']}` | `{c['current_state']}` | `{c['recommended_state']}` | {c['what_is_missing']} — *{c['feedback_and_remediation']}* | `{c['cli_or_iac_fix']}` |"
             )
         md_path.write_text("\n".join(md) + "\n", encoding="utf-8")
 
@@ -1235,12 +1897,15 @@ class LiveWellArchitectedAssessor:
         ]
         stage_cards_html = []
         for st_code, st_title, st_sub in stage_Meta:
-            st_checks = [c for c in data["checks"] if c.get("stage") == st_code]
-            st_total = len(st_checks) or 1
-            st_pass = sum(1 for c in st_checks if c["verdict"] == "PASS")
-            st_warn = sum(1 for c in st_checks if c["verdict"] in {"WARN", "ORG_UPGRADE_REQUIRED"})
-            st_fail = sum(1 for c in st_checks if c["verdict"] == "FAIL")
-            st_pct = round(((st_pass + 0.5 * st_warn) / st_total) * 100, 1)
+            st_checks = [c for c in data["checks"] if c.get("stage", "").startswith(st_code)]
+            st_verified = [c for c in st_checks if c["verdict"] in {"PASS", "WARN", "FAIL"}]
+            st_total = len(st_verified) or 1
+            st_pass = sum(1 for c in st_verified if c["verdict"] == "PASS")
+            st_warn = sum(1 for c in st_verified if c["verdict"] == "WARN")
+            st_fail = sum(1 for c in st_verified if c["verdict"] == "FAIL")
+            st_config = sum(1 for c in st_checks if c["verdict"] == "CONFIG_READY")
+            st_unassessed = sum(1 for c in st_checks if c["verdict"] in {"NOT_ASSESSED", "ORG_UPGRADE_REQUIRED"})
+            st_pct = round(((st_pass + 0.5 * st_warn) / st_total) * 100, 1) if st_verified else 0.0
             bar_color = "#1a7f37" if st_pct >= 85 else ("#9a6700" if st_pct >= 65 else "#cf222e")
             stage_cards_html.append(
                 f"<div class='stage-card' onclick=\"setFilterStage('{st_code}')\" title='Click to filter by {st_code}'>"
@@ -1248,17 +1913,17 @@ class LiveWellArchitectedAssessor:
                 f"<div class='st-title'>{html.escape(st_title)}</div>"
                 f"<div class='st-sub'>{html.escape(st_sub)}</div>"
                 f"<div class='pbar'><div class='pfill' style='width:{st_pct}%;background:{bar_color}'></div></div>"
-                f"<div class='st-counts'><span class='c-pass'>{st_pass} PASS</span> &bull; <span class='c-warn'>{st_warn} WARN/ORG</span> &bull; <span class='c-fail'>{st_fail} FAIL</span></div>"
+                f"<div class='st-counts'><span class='c-pass'>{st_pass} PASS</span> &bull; <span class='c-warn'>{st_warn} WARN</span> &bull; <span class='c-fail'>{st_fail} FAIL</span> &bull; {st_config} CONFIG &bull; {st_unassessed} N/A</div>"
                 f"</div>"
             )
 
         pillar_cards_html = []
-        for pil_name, pil_stat in s.get("pillar_breakdown", {}).items():
-            p_tot = pil_stat["total"] or 1
+        for pil_name, pil_stat in s.get("by_pillar", {}).items():
+            p_tot = pil_stat["PASS"] + pil_stat["WARN"] + pil_stat["FAIL"]
             p_pass = pil_stat["PASS"]
-            p_warn = pil_stat["WARN"] + pil_stat["ORG_UPGRADE_REQUIRED"]
+            p_warn = pil_stat["WARN"]
             p_fail = pil_stat["FAIL"]
-            p_pct = round(((p_pass + 0.5 * p_warn) / p_tot) * 100, 1)
+            p_pct = round(((p_pass + 0.5 * p_warn) / p_tot) * 100, 1) if p_tot else 0.0
             pillar_cards_html.append(
                 f"<div class='pil-card' onclick=\"setFilterPillar('{html.escape(pil_name)}')\">"
                 f"<div class='pil-name'>{html.escape(pil_name)}</div>"
@@ -1271,11 +1936,19 @@ class LiveWellArchitectedAssessor:
         for c in data["checks"]:
             v = c["verdict"]
             st_val = c.get("stage", c["scope"])
-            b_cls = "pass" if v == "PASS" else ("org" if v == "ORG_UPGRADE_REQUIRED" else ("warn" if v == "WARN" else "fail"))
+            st_code = st_val.split(":", 1)[0]
+            b_cls = {
+                "PASS": "pass",
+                "WARN": "warn",
+                "FAIL": "fail",
+                "CONFIG_READY": "config",
+                "NOT_ASSESSED": "na",
+                "ORG_UPGRADE_REQUIRED": "org",
+            }.get(v, "na")
             doc_url = c.get("doc_reference", "")
             doc_link = f"<a href='{html.escape(doc_url)}' target='_blank' rel='noopener' class='doc-link'>Docs &#8599;</a>" if doc_url else ""
             rows_html.append(
-                f"<tr class='assess-row' data-stage='{html.escape(st_val)}' data-verdict='{html.escape(v)}' data-pillar='{html.escape(c['pillar'])}' data-severity='{html.escape(c['severity'])}'>"
+                f"<tr class='assess-row' data-stage='{html.escape(st_code)}' data-verdict='{html.escape(v)}' data-pillar='{html.escape(c['pillar'])}' data-severity='{html.escape(c['severity'])}'>"
                 f"<td><code>{html.escape(c['check_id'])}</code><div style='margin-top:4px'>{doc_link}</div></td>"
                 f"<td><span class='st-pill'>{html.escape(st_val)}</span></td>"
                 f"<td><code class='nav-code'>{html.escape(c.get('nav_path', c['scope']))}</code></td>"
@@ -1283,6 +1956,7 @@ class LiveWellArchitectedAssessor:
                 f"<td><strong>{html.escape(c['control_name'])}</strong></td>"
                 f"<td><span class='badge {b_cls}'>{html.escape(v)}</span></td>"
                 f"<td><span class='sev sev-{html.escape(c['severity'].lower())}'>{html.escape(c['severity'])}</span></td>"
+                f"<td><code class='source-code'>{html.escape(c['evidence_source'])}</code></td>"
                 f"<td><code class='state-cur'>{html.escape(c['current_state'])}</code></td>"
                 f"<td><code class='state-rec'>{html.escape(c['recommended_state'])}</code></td>"
                 f"<td><div class='miss-box'><strong>Gap:</strong> {html.escape(c['what_is_missing'])}</div>"
@@ -1302,7 +1976,8 @@ class LiveWellArchitectedAssessor:
     --bg: #f6f8fa; --card: #ffffff; --border: #d0d7de; --text: #1f2328; --muted: #57606a;
     --navy: #0b2545; --blue: #005a9e; --pass-bg: #dafbe1; --pass-fg: #116329;
     --warn-bg: #fff8c5; --warn-fg: #9a6700; --fail-bg: #ffebe9; --fail-fg: #cf222e;
-    --org-bg: #fbefff; --org-fg: #6f42c1;
+    --org-bg: #fbefff; --org-fg: #6f42c1; --config-bg: #ddf4ff; --config-fg: #0969da;
+    --na-bg: #eaeef2; --na-fg: #57606a;
   }}
   * {{ box-sizing: border-box; }}
   body {{ font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 24px 32px 48px; background: var(--bg); color: var(--text); }}
@@ -1358,8 +2033,11 @@ class LiveWellArchitectedAssessor:
   .badge.warn {{ background: var(--warn-bg); color: var(--warn-fg); }}
   .badge.fail {{ background: var(--fail-bg); color: var(--fail-fg); }}
   .badge.org {{ background: var(--org-bg); color: var(--org-fg); }}
+  .badge.config {{ background: var(--config-bg); color: var(--config-fg); }}
+  .badge.na {{ background: var(--na-bg); color: var(--na-fg); }}
   .st-pill {{ display: inline-block; background: #eef2ff; color: #3730a3; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }}
   .nav-code {{ font-size: 11px; color: #0369a1; background: #f0f9ff; padding: 2px 5px; border-radius: 4px; display: inline-block; }}
+  .source-code {{ font-size: 11px; color: #4338ca; background: #eef2ff; padding: 2px 5px; border-radius: 4px; display: inline-block; word-break: break-word; }}
   .state-cur {{ font-size: 11px; color: #334155; background: #f1f5f9; padding: 2px 5px; border-radius: 4px; display: inline-block; word-break: break-word; }}
   .state-rec {{ font-size: 11px; color: #065f46; background: #ecfdf5; padding: 2px 5px; border-radius: 4px; display: inline-block; word-break: break-word; }}
   .sev {{ font-weight: 700; font-size: 11px; }}
@@ -1391,15 +2069,17 @@ class LiveWellArchitectedAssessor:
     <div>
       <h1>GitHub Well-Architected &amp; Microsoft Zero Trust Live Assessment</h1>
       <div class="sub">
-        Target: <strong>{html.escape(data['full_name'])}</strong> (<code>{html.escape(data['owner_type'])}</code>) &bull;
-        Execution Mode: <code>{html.escape(data['mode'])}</code> &bull;
+        Organization: <strong>{html.escape(data['target_owner'])}</strong> (<code>{html.escape(data['owner_type'])}</code>) &bull;
+        Repository: <strong>{html.escape(data['target_repo'] or 'skipped')}</strong> &bull;
+        Enterprise: <strong>{html.escape(data['target_enterprise'] or 'not supplied')}</strong> &bull;
+        Collection Mode: <code>{html.escape(data['mode'])}</code> &bull;
         Assessed: <code>{html.escape(data['assessed_at'])}</code> &bull;
         Generator: <code>.\\Start-GitHubInitialAssessment.ps1</code>
       </div>
     </div>
     <div class="score-ring">
       <div class="big">{s['overall_well_architected_score_percent']}%</div>
-      <div class="lbl">Well-Architected Score ({s['total_controls']} Controls)</div>
+      <div class="lbl">Verified Score ({s['evaluated_controls']} Evaluated Controls)</div>
     </div>
   </div>
 
@@ -1407,7 +2087,7 @@ class LiveWellArchitectedAssessor:
     <div class="kpi" onclick="setFilterVerdict('ALL')">
       <div class="l">Total Controls Evaluated</div>
       <div class="v">{s['total_controls']}</div>
-      <div class="s">Across 5 Stages &amp; 5 WAF Pillars</div>
+      <div class="s">{s['evaluated_controls']} verified &bull; {s['configuration_ready']} configuration-ready</div>
     </div>
     <div class="kpi" onclick="setFilterVerdict('PASS')">
       <div class="l">Passed (Compliant)</div>
@@ -1429,6 +2109,22 @@ class LiveWellArchitectedAssessor:
       <div class="v" style="color:var(--org-fg)">{s['org_upgrade_required']}</div>
       <div class="s">Requires GitHub Organization / GHEC</div>
     </div>
+    <div class="kpi" onclick="setFilterVerdict('CONFIG_READY')">
+      <div class="l">Configuration Ready</div>
+      <div class="v" style="color:var(--config-fg)">{s['configuration_ready']}</div>
+      <div class="s">Local desired state; not verified as deployed</div>
+    </div>
+    <div class="kpi" onclick="setFilterVerdict('NOT_ASSESSED')">
+      <div class="l">Not Assessed</div>
+      <div class="v" style="color:var(--na-fg)">{s['not_assessed']}</div>
+      <div class="s">Evidence unavailable or collection failed</div>
+    </div>
+  </div>
+
+  <div class="agent-banner" style="border-left-color:#0969da;">
+    <strong>Evidence provenance:</strong> A live collection session was used, but not every control can be verified through the selected account and token.
+    Each row identifies <code>live_github_api</code>, <code>repository_evidence</code>, <code>live_api_and_repository</code>, or <code>local_configuration</code>.
+    <code>CONFIG_READY</code> controls are excluded from the verified score. Collection errors: <strong>{len(data['collection_errors'])}</strong>.
   </div>
 
   <div class="agent-banner">
@@ -1467,6 +2163,8 @@ class LiveWellArchitectedAssessor:
         <option value="ALL">All Verdicts</option>
         <option value="FAIL">FAIL (Action Needed)</option>
         <option value="WARN">WARN (Hardening)</option>
+        <option value="CONFIG_READY">CONFIG_READY (Desired state only)</option>
+        <option value="NOT_ASSESSED">NOT_ASSESSED (Evidence unavailable)</option>
         <option value="ORG_UPGRADE_REQUIRED">ORG_UPGRADE_REQUIRED</option>
         <option value="PASS">PASS (Compliant)</option>
       </select>
@@ -1494,7 +2192,8 @@ class LiveWellArchitectedAssessor:
           <th style="width:190px">Control Name</th>
           <th style="width:95px">Verdict</th>
           <th style="width:70px">Severity</th>
-          <th style="width:180px">Current Live State</th>
+          <th style="width:130px">Evidence Source</th>
+          <th style="width:180px">Current Observed State</th>
           <th style="width:180px">Target WAF State</th>
           <th>Gap, Actionable Feedback &amp; Copyable Remediation</th>
         </tr>

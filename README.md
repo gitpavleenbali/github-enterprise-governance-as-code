@@ -46,12 +46,16 @@ Once you have reviewed the governance layers above, any administrator can run th
 
 - **Stage 0 — Self-Guiding Dependency Builder & Zero-Password Browser Sign-In:**
   - **Stage 0A (Auto-Dependencies):** Checks for `git`, GitHub CLI (`gh`), Python 3.11+, and local `.venv` packages (`PyYAML`, `jsonschema`, `requests`). If anything is missing, it asks `[Y/n]` in the terminal and installs/builds it automatically.
-  - **Stage 0B (Browser OAuth & Scope Selector):** Opens the official **GitHub Browser Sign-In Window** (`gh auth login --web` — zero passwords or tokens typed in the script), queries your live GitHub account (`/user`) and Organizations (`/user/orgs`), and lets you select **your own Organization and Repository** interactively.
-- **Stage 1 — Enterprise Top-Nav (`Overview` | `Organizations` | `People` | `Policies` | `GitHub Connect` | `Security` | `Billing and licensing`):** Evaluates GHEC + EMU, EU Data Residency, single-primary-org topology, Entra SAML/SCIM, 2–5 Owners w/ PIM, Custom Enterprise Roles, PAT/Deploy Key restrictions, IP Allow List, Enterprise Security Configurations (`enterprise_enforced`), and **GitHub AI Credits ($0.01/cr; 1,900/3,900 pooled + ULBs & Cost Centers)**.
-- **Stage 2 — Enterprise AI Controls Left-Nav (`Agents` | `Copilot` | `MCP`):** Evaluates `.github-private` configuration source (`copilot/managed-settings.json` with `disableBypassPermissionsMode: true`), Partner/Remote Agents, **GitHub Agentic Workflows (`gh-aw`) + APM (`apm-policy.yaml`)**, Access Management, Content Exclusion, Allowed Models (fail-closed default), Public Code Matching (`block`), **GitHub Spark (`Force Spark repo creation within the organization`)**, **Editor Preview Features**, and **Azure API Center v0.1 MCP Registry**.
+  - **Stage 0B (Browser OAuth & Role-Aware Customer Scope Selector):** Reuses the active `gh` session. Only when no valid session exists, it opens official **GitHub Browser Sign-In**. It detects Enterprise Admin (`viewer.enterprises`, when `read:enterprise` is available), Organization Admin (active membership role), or Repository Admin (`permissions.admin`), then presents numbered Enterprise and Organization choices. Repository assessment is optional: choose `0` to skip or select a numbered repository.
+- **Stage 1 — Enterprise Top-Nav (`Overview` | `Organizations` | `People` | `Policies` | `GitHub Connect` | `Security` | `Billing and licensing`):** Queries supported read-only Enterprise APIs for organizations, administrators, Actions permissions, code-security configurations, billing usage, and AI-credit usage. Permission-denied or unsupported settings are **`NOT_ASSESSED`**, never inferred from this repository.
+- **Stage 2 — Enterprise AI Controls Left-Nav (`Agents` | `Copilot` | `MCP`):** Queries live Enterprise Copilot model policies, feature policies, and custom-agent source plus the customer Organization's live `.github-private` repository tree. Unsupported policy surfaces are `NOT_ASSESSED`.
 - **Stage 3 — Organization Settings Left-Nav (`Access` | `Code, planning, and automation` | `Copilot`) & `.github-private/policies/` GitOps:** Queries your live GitHub Organization REST API (`/orgs/{org}`, `/orgs/{org}/rulesets`, `/orgs/{org}/properties/schema`, `/orgs/{org}/copilot/billing`) for Billing & Plans, Org/Repo Roles & Security Managers, Member Privileges (`Base permissions: No permission`, block public repos/pages/forking), Repository Custom Properties (`repository_tier`), Layered Branch/Tag/Push Rulesets, Codespaces, Organization Copilot, and the 7-file `.github-private/policies/*.yml` GitOps bundle.
 - **Stage 4 — Live Repository Settings Left-Nav (`General` | `Access` | `Code and automation` | `Security` | `Copilot`) & `.github/` GitOps:** Queries your live Repository via GitHub REST API (`2026-03-10`) and Git Tree (`/repos/{owner}/{repo}/git/trees/{branch}?recursive=1`) across 23 controls: Visibility, Default Branch (`main`), Squash Merge, `delete_branch_on_merge`, `web_commit_signoff_required`, Wiki surface, `.github/CODEOWNERS`, Active Rulesets, `GITHUB_TOKEN` (`read-only`), Full Commit SHA Pinning, Protected Environments (`staging`/`production` OIDC), GitHub Models, Webhooks, Secret Scanning, Push Protection, Validity Checks, Non-Provider/AI Secrets, Dependabot, Repository Copilot, and `.github/{acl,compliance,policies}/*.yml`.
-- **Stage 5 — Ephemeral ARC on Private AKS, Microsoft Agent 365 Observability & Azure SRE Agent:** Evaluates Terraform & Native Bicep ARC landing zone, **Microsoft Agent 365** (Purview DSPM for AI `AIInvokeAgent`/`AIExecuteTool` + Defender `CloudAppEvents`), and **Azure SRE Agent** (`Review Mode` + BYO GitHub App + MCP + `TraceId` KQL).
+- **Stage 5 — Ephemeral ARC on Private AKS, Microsoft Agent 365 Observability & Azure SRE Agent:** Reported as **`NOT_ASSESSED`** by this GitHub-only workflow. A separate Azure assessment is required for live AKS, Agent 365, Purview, Sentinel, and Azure SRE Agent evidence.
+
+Every live control includes an `evidence_source`. Only customer GitHub API and customer repository-tree evidence produce scored `PASS`/`WARN`/`FAIL` verdicts. This checkout's YAML/IaC files are not used as customer evidence. Unavailable evidence produces `NOT_ASSESSED`.
+
+Before each Stage 1–5 execution, the terminal explains what will be assessed and which live evidence will be used, then asks `Continue with Stage N? [Y/n]`. Use `-AutoApprove` only for unattended automation.
 
 #### How Customers Run the Assessment on Their Own GitHub Account (Full Details in [`docs/demo-guide.md`](docs/demo-guide.md)):
 ```powershell
@@ -59,12 +63,17 @@ Once you have reviewed the governance layers above, any administrator can run th
 git clone https://github.com/gitpavleenbali/github-enterprise-governance-as-code.git
 cd github-enterprise-governance-as-code
 
-# 2. Run the Self-Guiding Wizard (checks/builds dependencies, opens GitHub Browser Sign-In, and prompts you to pick YOUR Org & Repo)
+# 2. Run the wizard. It reuses valid authentication or opens OAuth, then prompts for customer scope.
 .\Start-GitHubInitialAssessment.ps1 -InteractiveLogin -OpenHtmlReport
 
-# 3. Or pass your own Enterprise, Organization, and Repository directly:
+# 3. Or pass the customer Enterprise, Organization, and Repository directly:
 .\Start-GitHubInitialAssessment.ps1 -Enterprise "<your-enterprise>" -Owner "<your-org>" -Repo "<your-repo>" -OpenHtmlReport
+
+# 4. Run only Enterprise + Organization assessment:
+.\Start-GitHubInitialAssessment.ps1 -Enterprise "<your-enterprise>" -Owner "<your-org>" -SkipRepositoryAssessment -OpenHtmlReport
 ```
+
+The authenticated identity needs repository access and `read:org`. Automatic Enterprise detection requires `read:enterprise`; if that scope is absent, the wizard does not reopen login and continues at the highest Organization/Repository admin scope it can prove. GitHub returns permission gaps as `NOT_ASSESSED`.
 
 #### Persistent Assessment Records Generated on Every Run:
 - **Interactive HTML Assessment Scorecard:** [`docs/assessment/well-architected-assessment.html`](https://gitpavleenbali.github.io/github-enterprise-governance-as-code/assessment/well-architected-assessment.html) *(persists locally in `docs/assessment/` and `docs/assessment/history/` even after the terminal closes)*

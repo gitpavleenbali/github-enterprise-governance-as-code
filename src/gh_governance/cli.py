@@ -124,16 +124,17 @@ def build_parser() -> argparse.ArgumentParser:
     # permissions
     sub.add_parser("permissions", help="Print minimum GitHub App / PAT permissions matrix")
 
-    # waf-assess (Live GitHub Well-Architected Assessment against gitpavleenbali or any org/repo)
+    # waf-assess (Live customer Enterprise, Organization, and Repository assessment)
     p_waf = sub.add_parser(
         "waf-assess",
         help="Run GitHub Well-Architected & Microsoft Zero Trust assessment with verdicts and feedback",
     )
-    p_waf.add_argument("--owner", default="gitpavleenbali", help="GitHub Organization or User login")
+    p_waf.add_argument("--enterprise", default="", help="GitHub Enterprise account slug")
+    p_waf.add_argument("--owner", default="", help="GitHub Organization login")
     p_waf.add_argument(
         "--repo",
-        default="github-enterprise-governance-as-code",
-        help="Target repository name",
+        default="",
+        help="Optional target repository name; omit for Enterprise/Organization-only assessment",
     )
     p_waf.add_argument("--out-dir", default="docs/assessment", help="Output directory for MD/JSON/CSV/HTML")
     p_waf.add_argument("--mock", action="store_true", help="Use offline snapshot instead of live GitHub API")
@@ -334,13 +335,21 @@ def main(argv: Optional[List[str]] = None) -> int:
                 client = _build_client(dry_run=True, mock=False)
             except PermissionError:
                 client = None
+        if not args.owner:
+            parser.error("waf-assess requires --owner.")
         assessor = LiveWellArchitectedAssessor(client=client, repo_root=Path(args.config_dir).resolve().parent)
-        report = assessor.assess(owner=args.owner, repo=args.repo, use_mock=args.mock or (client is None))
+        report = assessor.assess(
+            enterprise=args.enterprise,
+            owner=args.owner,
+            repo=args.repo,
+            use_mock=args.mock or (client is None),
+        )
         paths = LiveWellArchitectedAssessor.export_reports(report, args.out_dir)
         print(
             json.dumps(
                 {
-                    "target": f"{args.owner}/{args.repo}",
+                    "enterprise": args.enterprise,
+                    "target": f"{args.owner}/{args.repo}" if args.repo else args.owner,
                     "mode": report.mode,
                     "summary": report.summary,
                     "outputs": {k: str(v) for k, v in paths.items()},

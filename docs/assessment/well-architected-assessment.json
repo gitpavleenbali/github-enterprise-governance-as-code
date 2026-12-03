@@ -1,37 +1,55 @@
 {
+  "target_enterprise": "",
   "target_owner": "gitpavleenbali",
   "target_repo": "github-enterprise-governance-as-code",
   "full_name": "gitpavleenbali/github-enterprise-governance-as-code",
   "owner_type": "User",
-  "assessed_at": "2026-12-03T09:12:50.937083+00:00",
+  "assessed_at": "2026-12-03T11:45:37.240421+00:00",
   "mode": "live_github_api",
+  "collection_errors": [],
   "summary": {
     "total_controls": 50,
-    "passed": 35,
+    "evaluated_controls": 23,
+    "passed": 12,
     "warnings": 6,
     "failed": 5,
+    "configuration_ready": 0,
+    "not_assessed": 23,
     "org_upgrade_required": 4,
-    "repository_readiness_score_percent": 52.2,
-    "overall_well_architected_score_percent": 76.0,
+    "repository_readiness_score_percent": 65.2,
+    "overall_well_architected_score_percent": 65.2,
+    "score_basis": "Only PASS, WARN, and FAIL controls backed by live API or repository evidence are scored.",
+    "evidence_sources": {
+      "not_available_from_github_api": 19,
+      "live_github_api": 23,
+      "live_api_and_repository": 1,
+      "repository_evidence": 7
+    },
     "by_pillar": {
       "Architecture": {
-        "PASS": 6,
+        "PASS": 1,
         "WARN": 1,
         "FAIL": 0,
+        "CONFIG_READY": 0,
+        "NOT_ASSESSED": 5,
         "ORG_UPGRADE_REQUIRED": 0,
         "total": 7
       },
       "Governance": {
-        "PASS": 18,
+        "PASS": 5,
         "WARN": 2,
         "FAIL": 2,
+        "CONFIG_READY": 0,
+        "NOT_ASSESSED": 13,
         "ORG_UPGRADE_REQUIRED": 4,
         "total": 26
       },
       "Application Security": {
-        "PASS": 10,
+        "PASS": 5,
         "WARN": 2,
         "FAIL": 2,
+        "CONFIG_READY": 0,
+        "NOT_ASSESSED": 5,
         "ORG_UPGRADE_REQUIRED": 0,
         "total": 14
       },
@@ -39,6 +57,8 @@
         "PASS": 1,
         "WARN": 0,
         "FAIL": 1,
+        "CONFIG_READY": 0,
+        "NOT_ASSESSED": 0,
         "ORG_UPGRADE_REQUIRED": 0,
         "total": 2
       },
@@ -46,6 +66,8 @@
         "PASS": 0,
         "WARN": 1,
         "FAIL": 0,
+        "CONFIG_READY": 0,
+        "NOT_ASSESSED": 0,
         "ORG_UPGRADE_REQUIRED": 0,
         "total": 1
       }
@@ -57,240 +79,255 @@
       "scope": "Enterprise",
       "pillar": "Architecture",
       "control_name": "Enterprise Overview, Deployment Model (GHEC + EMU) & EU Data Residency",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Configured in config/enterprise.yaml (deployment_model=GHEC_EMU, data_residency.region=eu)",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "GHEC + EMU with immutable EU Data Residency selected at provisioning",
-      "what_is_missing": "Confirm customer GHEC tenant residency region at provisioning (ENT-MAN-001).",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Data residency is immutable after GHEC creation; verify EU residency before migrating repositories.",
       "cli_or_iac_fix": "See config/enterprise.yaml (data_residency.region = 'eu')",
       "doc_reference": "https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency",
       "stage": "Stage 1: Enterprise Overview, Policies, Security & Billing",
-      "nav_path": "Enterprise -> Overview & Settings"
+      "nav_path": "Enterprise -> Overview & Settings",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "ENT-WAF-02",
       "scope": "Enterprise",
       "pillar": "Architecture",
       "control_name": "Enterprise Organizations Structure (Minimize Org Sprawl + Custom Properties)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "Medium",
-      "current_state": "Configured in config/organizations.yaml (enterprise-core + enterprise-sandbox)",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Single primary org using Custom Properties + isolated sandbox org",
-      "what_is_missing": "None \u2014 architecture prevents multi-org team, CODEOWNERS, and reusable-workflow silos.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Avoid creating 1 organization per project/team; use Custom Properties (repository_tier) instead.",
       "cli_or_iac_fix": "See config/organizations.yaml",
       "doc_reference": "https://learn.github.com/well-architected/governance/recommendations/governance-administration-essentials",
       "stage": "Stage 1: Enterprise Overview, Policies, Security & Billing",
-      "nav_path": "Enterprise -> Organizations"
+      "nav_path": "Enterprise -> Organizations",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "ENT-WAF-03",
       "scope": "Enterprise",
       "pillar": "Governance",
       "control_name": "Enterprise People & Identity (Entra ID SAML/SCIM EMU, 2FA, 2\u20135 Owners & Custom Roles)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "Critical",
-      "current_state": "Configured in config/identity.yaml & config/enterprise.yaml (read/write_enterprise_ai_controls)",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Entra SCIM JML + hardware MFA/passkeys + 2\u20135 Owners w/ PIM + Custom Enterprise Roles",
-      "what_is_missing": "Bind Entra Enterprise App SAML/SCIM in customer tenant UI (ENT-MAN-002).",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Never grant Enterprise Owner to automation identities; delegate AI Controls via custom roles.",
       "cli_or_iac_fix": "See config/identity.yaml & docs/authentication.md",
       "doc_reference": "https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam",
       "stage": "Stage 1: Enterprise Overview, Policies, Security & Billing",
-      "nav_path": "Enterprise -> People & Identity"
+      "nav_path": "Enterprise -> People & Identity",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "ENT-WAF-04",
       "scope": "Enterprise",
       "pillar": "Governance",
       "control_name": "Enterprise Policies (Repositories, Actions Allowlist, Fine-Grained PAT Approval & Deploy Keys)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Configured in terraform/modules/enterprise/main.tf & config/identity.yaml",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Block public repos/visibility changes, approve fine-grained PATs (<=90d), restrict classic PATs & deploy keys",
-      "what_is_missing": "None in IaC baseline.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Enforce Allowed Actions (verified_allowed=false, explicit patterns + SHA pinning) at the Enterprise layer.",
       "cli_or_iac_fix": "terraform: module.enterprise.github_enterprise_actions_permissions.this",
       "doc_reference": "https://docs.github.com/en/enterprise-cloud@latest/admin/enforcing-policies",
       "stage": "Stage 1: Enterprise Overview, Policies, Security & Billing",
-      "nav_path": "Enterprise -> Policies"
+      "nav_path": "Enterprise -> Policies",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "ENT-WAF-05",
       "scope": "Enterprise",
       "pillar": "Architecture",
       "control_name": "GitHub Connect, IP Allow List & Corporate Proxy SKU Segregation",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Configured in terraform/modules/enterprise/main.tf (github_enterprise_ip_allow_list_entry) & config/copilot.yaml",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Corporate egress + AKS NAT Gateway IPs allowlisted; proxy blocks personal Copilot SKUs",
-      "what_is_missing": "None in IaC baseline.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Block personal Copilot endpoints on the corporate proxy so every developer is governed by enterprise policies.",
       "cli_or_iac_fix": "terraform: github_enterprise_ip_allow_list_entry.entries",
       "doc_reference": "https://docs.github.com/en/copilot/concepts/enterprise/governance-controls",
       "stage": "Stage 1: Enterprise Overview, Policies, Security & Billing",
-      "nav_path": "Enterprise -> GitHub Connect & Settings"
+      "nav_path": "Enterprise -> GitHub Connect & Settings",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "ENT-WAF-06",
       "scope": "Enterprise",
       "pillar": "Application Security",
       "control_name": "Enterprise Security (Code Security Configurations Enforced for Repo & Org Owners)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "Critical",
-      "current_state": "Implemented in config/security.yaml & src/gh_governance/security/configurations.py",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Secret Scanning + Push Protection + Validity Checks + CodeQL + Dependabot (enterprise_enforced)",
-      "what_is_missing": "None in API automation layer.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Set enforcement='enterprise_enforced' so neither repo admins nor org owners can turn off GHAS controls.",
       "cli_or_iac_fix": "governance security plan --mock",
       "doc_reference": "https://docs.github.com/en/rest/code-security/configurations",
       "stage": "Stage 1: Enterprise Overview, Policies, Security & Billing",
-      "nav_path": "Enterprise -> Security"
+      "nav_path": "Enterprise -> Security",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "ENT-WAF-07",
       "scope": "Enterprise",
       "pillar": "Governance",
       "control_name": "Billing & Licensing: GitHub AI Credits ($0.01/cr), ULBs, Cost Centers & 28d/1d NDJSON Metrics",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Configured in config/billing-reporting.yaml & src/gh_governance/reporting/analytics.py",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "1,900 Business / 3,900 Enterprise pooled credits + ULB + Cost Center/Org/Ent budgets + 30d seat reclamation",
-      "what_is_missing": "None in FinOps & reporting layer.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Use User-Level Budgets (ULB) for fair pool access during the Included Phase and Cost Center budgets for the Metered Phase.",
       "cli_or_iac_fix": "governance report --mock",
       "doc_reference": "https://learn.github.com/well-architected/governance/recommendations/managing-ai-credits",
       "stage": "Stage 1: Enterprise Overview, Policies, Security & Billing",
-      "nav_path": "Enterprise -> Billing and licensing"
+      "nav_path": "Enterprise -> Billing and licensing",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "AI-WAF-01",
       "scope": "Enterprise & AI",
       "pillar": "Governance",
       "control_name": "Enterprise .github-private & copilot/managed-settings.json (No Bypass Mode)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "Critical",
-      "current_state": "Present & Validated (disableBypassPermissionsMode=true, defaultMode=ask, sandbox=true)",
+      "current_state": "Not assessed: required live GitHub API evidence was not collected.",
       "recommended_state": "Bound via PUT /enterprises/{ent}/copilot/custom-agents/source with dual CODEOWNERS & ruleset",
-      "what_is_missing": "None \u2014 turnkey .github-private template and Terraform module are verified.",
+      "what_is_missing": "The endpoint may be unavailable, permission-restricted, or outside the selected scope.",
       "feedback_and_remediation": "Prevents developers or agents from enabling YOLO/bypass mode and enforces enterprise MCP allow/deny lists.",
       "cli_or_iac_fix": "governance validate --managed-settings templates/github-private/copilot/managed-settings.json",
       "doc_reference": "https://docs.github.com/en/copilot/reference/enterprise-administrators/enterprise-managed-settings",
       "stage": "Stage 2: Enterprise AI Controls (Agents, Copilot, Spark, Models & MCP)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "AI-WAF-02",
       "scope": "Enterprise & AI",
       "pillar": "Application Security",
       "control_name": "Agent Package Manager (APM) & gh-aw Skill Supply-Chain Policy (apm-policy.yaml)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Present (templates/github-private/policies/apm-policy.yaml \u2014 SHA-pinned skills, Unicode scan, isolated mode)",
+      "current_state": "Not assessed: required live GitHub API evidence was not collected.",
       "recommended_state": "Tighten-only apm-policy.yaml blocking unvetted external agent skills and Unicode homoglyph injections",
-      "what_is_missing": "None \u2014 apm-policy.yaml and 5-job gh-aw capability separation are documented and configured.",
+      "what_is_missing": "The endpoint may be unavailable, permission-restricted, or outside the selected scope.",
       "feedback_and_remediation": "Ensures the LLM component holds zero write permissions while safe_outputs validates every write action.",
       "cli_or_iac_fix": "See templates/github-private/policies/apm-policy.yaml",
       "doc_reference": "https://learn.github.com/well-architected/governance/recommendations/governing-agentic-workflows",
       "stage": "Stage 2: Enterprise AI Controls (Agents, Copilot, Spark, Models & MCP)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "AI-WAF-03",
       "scope": "Enterprise & AI",
       "pillar": "Governance",
       "control_name": "FinOps 4-Scope AI Credits Budget Architecture (ULB + Cost Center + Org + Enterprise)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Configured in config/billing-reporting.yaml ($0.01/cr; 1,900 Business / 3,900 Enterprise pooled + ULB & Cost Centers)",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Concurrent User-Level Budgets (ULB for fair pool access) + Cost Center/Org/Ent metered budgets + 30d seat reclamation",
-      "what_is_missing": "None \u2014 full June 2026 AI Credits model and reporting automation are implemented.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Keep enterprise-wide hard-stop off initially to preserve business continuity while enforcing hard stops on sandbox cost centers.",
       "cli_or_iac_fix": "governance report --mock",
       "doc_reference": "https://learn.github.com/well-architected/governance/recommendations/managing-ai-credits",
       "stage": "Stage 2: Enterprise AI Controls (Agents, Copilot, Spark, Models & MCP)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "AIC-WAF-01",
       "scope": "AI Controls",
       "pillar": "Governance",
       "control_name": "AI Controls -> Copilot -> Access Management & Content Exclusion",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Configured in config/copilot.yaml (selected_organizations + content_exclusions for .env*, secrets/, *.pem)",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Grant Copilot to selected orgs via IdP groups + enforce enterprise/org content exclusions",
-      "what_is_missing": "None in policy baseline.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Supplement Content Exclusions with Secret Push Protection because content exclusions do not cover every surface.",
       "cli_or_iac_fix": "See config/copilot.yaml",
       "doc_reference": "https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/manage-enterprise-policies",
       "stage": "Stage 2: Enterprise AI Controls (Agents, Copilot, Spark, Models & MCP)",
-      "nav_path": "AI Controls -> Copilot -> Access & Content exclusion"
+      "nav_path": "AI Controls -> Copilot -> Access & Content exclusion",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "AIC-WAF-02",
       "scope": "AI Controls",
       "pillar": "Governance",
       "control_name": "AI Controls -> Copilot -> Configure Allowed Models (Fail-Closed Default + Live Catalog)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Implemented in config/ai-models.yaml & src/gh_governance/copilot/models.py",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "default_availability=disabled (fail-closed); query live /copilot/model-policies before PATCH",
-      "what_is_missing": "None in API automation layer.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Pilot newly launched models with a single enterprise team before enabling across organizations.",
       "cli_or_iac_fix": "governance copilot plan --environment prod --mock",
       "doc_reference": "https://docs.github.com/en/enterprise-cloud@latest/rest/enterprise-admin/ai-controls",
       "stage": "Stage 2: Enterprise AI Controls (Agents, Copilot, Spark, Models & MCP)",
-      "nav_path": "AI Controls -> Copilot -> Configure allowed models"
+      "nav_path": "AI Controls -> Copilot -> Configure allowed models",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "AIC-WAF-03",
       "scope": "AI Controls",
       "pillar": "Governance",
       "control_name": "AI Controls -> Copilot -> Privacy (Suggestions Matching Public Code = Blocked)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Configured in config/copilot.yaml (suggestions_matching_public_code='block')",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Suggestions matching public code = Blocked (Most-Restrictive policy wins across orgs)",
-      "what_is_missing": "None in policy baseline.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Keep public code suggestions blocked enterprise-wide for IP compliance.",
       "cli_or_iac_fix": "See config/copilot.yaml",
       "doc_reference": "https://docs.github.com/en/copilot/reference/enterprise-administrators/policy-conflicts",
       "stage": "Stage 2: Enterprise AI Controls (Agents, Copilot, Spark, Models & MCP)",
-      "nav_path": "AI Controls -> Copilot -> Privacy"
+      "nav_path": "AI Controls -> Copilot -> Privacy",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "AIC-WAF-04",
       "scope": "AI Controls",
       "pillar": "Governance",
       "control_name": "AI Controls -> Copilot -> Features (Enterprise-Assigned Users, GitHub Spark & Editor Previews)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "Medium",
-      "current_state": "Configured in config/copilot.yaml & src/gh_governance/copilot/policies.py (/copilot/feature-policies)",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "default_availability=disabled; Force Spark repo creation within org=Enabled; Editor preview=Disabled in prod",
-      "what_is_missing": "None in policy baseline.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Enable 'Force Spark repo creation within the organization' so Spark apps inherit org rulesets.",
       "cli_or_iac_fix": "governance copilot plan --environment prod --mock",
       "doc_reference": "https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/manage-enterprise-policies",
       "stage": "Stage 2: Enterprise AI Controls (Agents, Copilot, Spark, Models & MCP)",
-      "nav_path": "AI Controls -> Copilot -> Features (Spark & Editor preview)"
+      "nav_path": "AI Controls -> Copilot -> Features (Spark & Editor preview)",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "AIC-WAF-05",
       "scope": "AI Controls",
       "pillar": "Application Security",
       "control_name": "AI Controls -> MCP (MCP Servers in Copilot, Restrict to Registry & Azure API Center v0.1)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Configured in config/mcp.yaml & templates/github-private/copilot/managed-settings.json",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Azure API Center Private Link Registry (v0.1) + Restrict MCP access to registry servers + allowedMcpServers",
-      "what_is_missing": "None in policy baseline.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Combine Enterprise AI Controls MCP Registry URL with allowedMcpServers/deniedMcpServers in managed-settings.json.",
       "cli_or_iac_fix": "See config/mcp.yaml",
       "doc_reference": "https://docs.github.com/en/copilot/reference/supported-surfaces-for-policies",
       "stage": "Stage 2: Enterprise AI Controls (Agents, Copilot, Spark, Models & MCP)",
-      "nav_path": "AI Controls -> MCP"
+      "nav_path": "AI Controls -> MCP",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "ORG-WAF-01",
@@ -306,7 +343,8 @@
       "cli_or_iac_fix": "gh api -X PATCH /orgs/<org> --input scripts/json-payloads/org-settings.json",
       "doc_reference": "https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/setting-base-permissions-for-an-organization",
       "stage": "Stage 3: Organization Settings (Access, Rulesets, Custom Properties & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "ORG-WAF-02",
@@ -322,7 +360,8 @@
       "cli_or_iac_fix": "terraform: module.organization.github_organization_settings.this",
       "doc_reference": "https://docs.github.com/en/enterprise-cloud@latest/admin/enforcing-policies/enforcing-policies-for-your-enterprise/enforcing-repository-management-policies-in-your-enterprise",
       "stage": "Stage 3: Organization Settings (Access, Rulesets, Custom Properties & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "ORG-WAF-03",
@@ -331,110 +370,117 @@
       "control_name": "Repository Custom Properties Schema (repository_tier, cost_center, ai_agent_eligible)",
       "verdict": "ORG_UPGRADE_REQUIRED",
       "severity": "High",
-      "current_state": "Declared in config/organizations.yaml & terraform/modules/organization/main.tf (requires GitHub Org API to attach live)",
+      "current_state": "n/a (User account); desired schema exists only in local configuration",
       "recommended_state": ">=90% active repos tagged with repository_tier, data_classification, cost_center, ai_agent_eligible",
       "what_is_missing": "Personal user accounts do not support Organization Custom Properties API (/orgs/{org}/properties/schema).",
       "feedback_and_remediation": "Deploy module.organization against the customer's GitHub Organization so rulesets and Cloud Agent policies target repositories dynamically by property.",
       "cli_or_iac_fix": "terraform: github_organization_custom_properties.this",
       "doc_reference": "https://docs.github.com/en/organizations/managing-organization-settings/managing-custom-properties-for-repositories-in-your-organization",
       "stage": "Stage 3: Organization Settings (Access, Rulesets, Custom Properties & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "ORG-WAF-04",
       "scope": "Organization",
       "pillar": "Governance",
       "control_name": "Fork-Network Organization Push Rulesets (.pem, .key, .tfstate, Path & Size Guardrails)",
-      "verdict": "PASS",
+      "verdict": "ORG_UPGRADE_REQUIRED",
       "severity": "High",
-      "current_state": "Configured in config/push-rulesets.yaml (blocks .pem/.key/.pfx/.tfstate & >50MB blobs across fork network)",
+      "current_state": "n/a (User account \u2014 Organization Push Rulesets require a GitHub Organization)",
       "recommended_state": "Active Organization Push Ruleset protecting all Tier 1 & Tier 2 private/internal repositories and forks",
-      "what_is_missing": "Ready in config/push-rulesets.yaml; attach to Organization via Rulesets API/UI.",
+      "what_is_missing": "Personal user accounts do not support Organization Push Rulesets.",
       "feedback_and_remediation": "Unlike branch rulesets, Push Rulesets automatically propagate across a private/internal repository's entire fork network.",
-      "cli_or_iac_fix": "See config/push-rulesets.yaml",
+      "cli_or_iac_fix": "gh api -X POST /orgs/<org>/rulesets --input scripts/json-payloads/org-ruleset-tier1.json",
       "doc_reference": "https://docs.github.com/en/organizations/managing-organization-settings/creating-rulesets-for-repositories-in-your-organization#creating-a-push-ruleset",
       "stage": "Stage 3: Organization Settings (Access, Rulesets, Custom Properties & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "ORG-WAF-05",
       "scope": "Organization",
       "pillar": "Governance",
       "control_name": "Org Settings -> Access -> Organization Roles, Repository Roles & Security Managers",
-      "verdict": "ORG_UPGRADE_REQUIRED",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Configured in terraform/modules/teams/main.tf (github_organization_role_team.security_manager)",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Assign Security Manager role to Security Engineering team; limit Org Owners to 2\u20134",
-      "what_is_missing": "Requires GitHub Organization account to attach github_organization_role_team live.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Use github_organization_role_team to grant Security Engineering read/manage access across all org security alerts.",
       "cli_or_iac_fix": "terraform: module.teams.github_organization_role_team.security_manager",
       "doc_reference": "https://docs.github.com/en/organizations/managing-peoples-access-to-your-organization-with-roles",
       "stage": "Stage 3: Organization Settings (Access, Rulesets, Custom Properties & Copilot)",
-      "nav_path": "Org Settings -> Access -> Organization & Repository roles"
+      "nav_path": "Org Settings -> Access -> Organization & Repository roles",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "ORG-WAF-06",
       "scope": "Organization",
       "pillar": "Application Security",
       "control_name": "Org Settings -> Code, planning, and automation -> Codespaces, Planning & Import/Export",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "Medium",
-      "current_state": "Documented in governance baseline (disable public Codespaces port forwarding; restrict migration exports)",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Block public Codespaces port forwarding, enforce 30m idle timeout, restrict Import/Export to Org Owners",
-      "what_is_missing": "None.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Prevents developers from exposing internal endpoints over public Codespaces port-forwarding URLs.",
       "cli_or_iac_fix": "See docs/governance-controls.md",
       "doc_reference": "https://docs.github.com/en/codespaces/managing-codespaces-for-your-organization/restricting-the-visibility-of-forwarded-ports",
       "stage": "Stage 3: Organization Settings (Access, Rulesets, Custom Properties & Copilot)",
-      "nav_path": "Org Settings -> Codespaces, Planning & Import/Export"
+      "nav_path": "Org Settings -> Codespaces, Planning & Import/Export",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "ORG-WAF-07",
       "scope": "Organization",
       "pillar": "Governance",
       "control_name": "Org Settings -> Copilot -> Access, Policies, Models & Custom Model (Preview / BYOK)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Implemented in src/gh_governance/copilot/{policies,models}.py & Apply-CopilotAiGovernance.ps1",
+      "current_state": "Not assessed: required live GitHub API evidence was not collected.",
       "recommended_state": "Entra-synced team seat assignment, 30d inactive seat reclamation, locked enterprise models & governed BYOK Custom Models",
-      "what_is_missing": "None in API automation layer.",
+      "what_is_missing": "The endpoint may be unavailable, permission-restricted, or outside the selected scope.",
       "feedback_and_remediation": "Use GET/PATCH /orgs/{org}/copilot/model-policies and /orgs/{org}/copilot/billing/seats.",
       "cli_or_iac_fix": ".\\scripts\\powershell-native\\Apply-CopilotAiGovernance.ps1 -Enterprise enterprise-platform -DryRun",
       "doc_reference": "https://docs.github.com/en/enterprise-cloud@latest/rest/copilot/copilot-model-policy-management",
       "stage": "Stage 3: Organization Settings (Access, Rulesets, Custom Properties & Copilot)",
-      "nav_path": "Org Settings -> Copilot -> Access, Policies, Models & Custom model"
+      "nav_path": "Org Settings -> Copilot -> Access, Policies, Models & Custom model",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "ORG-WAF-08",
       "scope": "Organization",
       "pillar": "Application Security",
       "control_name": "Org Settings -> Copilot -> Custom Instructions, Content Exclusion & Coding Agent (Cloud Agent)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Implemented in src/gh_governance/copilot/agents.py (PUT /orgs/{org}/copilot/coding-agent/permissions)",
+      "current_state": "Not assessed: required live GitHub API evidence was not collected.",
       "recommended_state": "enabled_repositories='selected' (or ai_agent_eligible='true') + inherited org Content Exclusions (**/.env)",
-      "what_is_missing": "None in API automation layer.",
+      "what_is_missing": "The endpoint may be unavailable, permission-restricted, or outside the selected scope.",
       "feedback_and_remediation": "Enable Copilot Cloud Agent on selected repositories with all 5 PR safety gates enforced.",
       "cli_or_iac_fix": "governance copilot plan --environment prod --mock",
       "doc_reference": "https://docs.github.com/en/rest/copilot/copilot-coding-agent-management",
       "stage": "Stage 3: Organization Settings (Access, Rulesets, Custom Properties & Copilot)",
-      "nav_path": "Org Settings -> Copilot -> Custom instructions, Content exclusion & Coding agent"
+      "nav_path": "Org Settings -> Copilot -> Custom instructions, Content exclusion & Coding agent",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "ORG-WAF-09",
       "scope": "Organization",
       "pillar": "Governance",
       "control_name": "Organization GitOps Policy Service Bundle (.github-private/policies/*.yml)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Present (actions, advancedsecurity, branchprotection, cla, mandatory-files, platformcontext, pop, apm-policy)",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Complete org-level GitOps policy bundle with tighten-only inheritance in .github-private/policies/",
-      "what_is_missing": "None \u2014 all 8 organization policy files are verified in templates/github-private/policies/.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Organization policies apply across all matching repositories; repository policies can tighten but never weaken org rules.",
       "cli_or_iac_fix": "See templates/github-private/policies/",
       "doc_reference": "https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/manage-agents/create-github-private-repo",
       "stage": "Stage 3: Organization Settings (Access, Rulesets, Custom Properties & Copilot)",
-      "nav_path": "Org GitOps -> .github-private/policies/*.yml"
+      "nav_path": "Org GitOps -> .github-private/policies/*.yml",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "REPO-WAF-01",
@@ -443,14 +489,15 @@
       "control_name": "Repository Visibility & Exposure Control",
       "verdict": "WARN",
       "severity": "Medium",
-      "current_state": "visibility=public (Public workshop showcase repo)",
+      "current_state": "visibility=public",
       "recommended_state": "internal or private for enterprise workloads",
-      "what_is_missing": "Repository is currently public to serve GitHub Pages for the workshop; enterprise production code must be internal/private.",
-      "feedback_and_remediation": "Keep public only for non-sensitive workshop templates. In enterprise orgs, enforce internal/private visibility via Terraform github_repository and block visibility changes.",
+      "what_is_missing": "Repository is public; confirm that this matches the customer's data-classification policy.",
+      "feedback_and_remediation": "For enterprise workloads, prefer internal/private visibility and enforce visibility-change policy at the organization or enterprise layer.",
       "cli_or_iac_fix": "gh api -X PATCH /repos/gitpavleenbali/github-enterprise-governance-as-code -f visibility=private",
       "doc_reference": "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-02",
@@ -466,7 +513,8 @@
       "cli_or_iac_fix": "terraform: github_branch_default.this (branch = 'main')",
       "doc_reference": "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/changing-the-default-branch",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-03",
@@ -482,7 +530,8 @@
       "cli_or_iac_fix": "gh api -X POST /repos/gitpavleenbali/github-enterprise-governance-as-code/rulesets --input scripts/json-payloads/repo-ruleset-main.json",
       "doc_reference": "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-04",
@@ -498,7 +547,8 @@
       "cli_or_iac_fix": "gh api -X PATCH /repos/gitpavleenbali/github-enterprise-governance-as-code -F delete_branch_on_merge=true",
       "doc_reference": "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-05",
@@ -514,7 +564,8 @@
       "cli_or_iac_fix": "gh api -X PATCH /repos/gitpavleenbali/github-enterprise-governance-as-code -F web_commit_signoff_required=true",
       "doc_reference": "https://docs.github.com/en/organizations/managing-organization-settings/managing-the-commit-signoff-policy-for-your-organization",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-06",
@@ -530,7 +581,8 @@
       "cli_or_iac_fix": "gh api -X PATCH /repos/gitpavleenbali/github-enterprise-governance-as-code -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false",
       "doc_reference": "https://techcommunity.microsoft.com/blog/azurearchitectureblog/enterprise-github-governance--agentic-development-reference-architecture-and-wor/4575986",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-07",
@@ -546,7 +598,8 @@
       "cli_or_iac_fix": "gh api -X PATCH /repos/gitpavleenbali/github-enterprise-governance-as-code -F has_wiki=false",
       "doc_reference": "https://docs.github.com/en/communities/documenting-your-project-with-wikis/disabling-wikis",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-08",
@@ -562,7 +615,8 @@
       "cli_or_iac_fix": "Enabled via Security Configuration or repo settings",
       "doc_reference": "https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-09",
@@ -578,7 +632,8 @@
       "cli_or_iac_fix": "Enabled via Code Security Configuration",
       "doc_reference": "https://docs.github.com/en/code-security/secret-scanning/working-with-secret-scanning-and-push-protection/push-protection-for-repositories-and-organizations",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-10",
@@ -594,7 +649,8 @@
       "cli_or_iac_fix": "gh api -X PATCH /repos/gitpavleenbali/github-enterprise-governance-as-code -f security_and_analysis[secret_scanning_validity_checks][status]=enabled",
       "doc_reference": "https://docs.github.com/en/code-security/secret-scanning/ managing-alerts-from-secret-scanning/evaluating-alerts#checking-a-secrets-validity",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-11",
@@ -610,7 +666,8 @@
       "cli_or_iac_fix": "gh api -X PATCH /repos/gitpavleenbali/github-enterprise-governance-as-code -f security_and_analysis[secret_scanning_non_provider_patterns][status]=enabled",
       "doc_reference": "https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns#non-provider-patterns",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-12",
@@ -626,7 +683,8 @@
       "cli_or_iac_fix": "gh api -X PUT /repos/gitpavleenbali/github-enterprise-governance-as-code/automated-security-fixes",
       "doc_reference": "https://docs.github.com/en/code-security/dependabot/dependabot-security-updates/configuring-dependabot-security-updates",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-13",
@@ -642,7 +700,8 @@
       "cli_or_iac_fix": "gh api -X PUT /repos/gitpavleenbali/github-enterprise-governance-as-code/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false",
       "doc_reference": "https://docs.github.com/en/actions/reference/security/secure-use",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-14",
@@ -651,14 +710,15 @@
       "control_name": "Actions Full Commit SHA Pinning Policy & Workflow Files",
       "verdict": "WARN",
       "severity": "High",
-      "current_state": "repo_api_sha_pinning_required=false (all 12 .github/workflows/*.yml files are 40-char SHA-pinned in code)",
+      "current_state": "repo_api_sha_pinning_required=false (live_workflow_files=12, all_uses_sha_pinned=true, checkout_persist_credentials_false=true)",
       "recommended_state": "sha_pinning_required=true enforced at repo/org API level + 40-char SHAs in YAML",
-      "what_is_missing": "All workflow YAML files in this repo use 40-char commit SHAs, but the repository API toggle sha_pinning_required is still false.",
+      "what_is_missing": "Enable the repository/API SHA-pinning policy and ensure every live workflow action reference is pinned to a 40-character commit SHA.",
       "feedback_and_remediation": "Turn on sha_pinning_required=true via the Actions Permissions API so no future unpinned @vX tag can be introduced.",
       "cli_or_iac_fix": "gh api -X PUT /repos/gitpavleenbali/github-enterprise-governance-as-code/actions/permissions -F enabled=true -f allowed_actions=all -F sha_pinning_required=true",
       "doc_reference": "https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_api_and_repository"
     },
     {
       "check_id": "REPO-WAF-15",
@@ -674,7 +734,8 @@
       "cli_or_iac_fix": "terraform: github_repository_environment.production (prevent_self_review = true)",
       "doc_reference": "https://docs.github.com/en/actions/reference/deployments-and-environments",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-16",
@@ -690,7 +751,8 @@
       "cli_or_iac_fix": "See .github/CODEOWNERS",
       "doc_reference": "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "repository_evidence"
     },
     {
       "check_id": "REPO-WAF-17",
@@ -706,7 +768,8 @@
       "cli_or_iac_fix": "See .github/workflows/copilot-setup-steps.yml",
       "doc_reference": "https://docs.github.com/en/enterprise-cloud@latest/copilot/how-tos/agents/copilot-coding-agent/customizing-the-development-environment-for-copilot-coding-agent",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "repository_evidence"
     },
     {
       "check_id": "REPO-WAF-18",
@@ -722,7 +785,8 @@
       "cli_or_iac_fix": "See .github/agents/governance-assessment-agent.md",
       "doc_reference": "https://learn.github.com/well-architected/governance/recommendations/governing-agents",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "repository_evidence"
     },
     {
       "check_id": "REPO-WAF-19",
@@ -731,14 +795,15 @@
       "control_name": "Repo Settings -> Code and automation -> Models (Preview) & Webhooks (TLS + Secret)",
       "verdict": "PASS",
       "severity": "Medium",
-      "current_state": "Governed via config/ai-models.yaml; zero unauthenticated webhooks on live repo",
-      "recommended_state": "Enforce TLS verification and mandatory HMAC secret on all webhooks; govern GitHub Models in repo",
-      "what_is_missing": "None.",
+      "current_state": "live_repo_webhooks_count=0, insecure_ssl_webhooks=0",
+      "recommended_state": "0 insecure webhooks (enforce TLS verification insecure_ssl='0' and HMAC secret on all webhooks)",
+      "what_is_missing": "None \u2014 0 insecure webhooks detected via GET /repos/{owner}/{repo}/hooks.",
       "feedback_and_remediation": "Prefer GitHub Apps and Azure Event Hubs streaming over unauthenticated repository webhooks.",
-      "cli_or_iac_fix": "See config/ai-models.yaml & docs/governance-controls.md",
+      "cli_or_iac_fix": "gh api /repos/gitpavleenbali/github-enterprise-governance-as-code/hooks",
       "doc_reference": "https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": "Repo Settings -> Models (Preview) & Webhooks"
+      "nav_path": "Repo Settings -> Models (Preview) & Webhooks",
+      "evidence_source": "live_github_api"
     },
     {
       "check_id": "REPO-WAF-20",
@@ -747,14 +812,15 @@
       "control_name": "Repo Settings -> Copilot -> Content Exclusion, Code Review & Coding Agent (Firewall, Memory, copilot Env)",
       "verdict": "PASS",
       "severity": "High",
-      "current_state": "Configured in config/copilot.yaml, config/agents.yaml, .github/workflows/copilot-setup-steps.yml & .github/agents/",
+      "current_state": "live_copilot_setup_present=True, live_custom_agent_present=True",
       "recommended_state": "Inherited org exclusions + repo exclusions (/**/.env, /*/releases/**/*) + Copilot Code Review + Cloud Agent Firewall + 'copilot' Env secrets",
-      "what_is_missing": "None \u2014 repo Copilot controls, setup steps, custom agent, and 5-job gh-aw workflow are in place.",
+      "what_is_missing": "None \u2014 live repository evidence contains Copilot setup steps and a custom agent.",
       "feedback_and_remediation": "Store any 3rd-party MCP credentials in the repository 'copilot' Environment and keep Cloud Agent Firewall enabled on hosted runners.",
       "cli_or_iac_fix": "See config/agents.yaml & docs/agentic-workflows-and-cloud-agents.md",
       "doc_reference": "https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/configure-secrets-and-variables",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": "Repo Settings -> Copilot -> Content exclusion, Code review & Coding agent"
+      "nav_path": "Repo Settings -> Copilot -> Content exclusion, Code review & Coding agent",
+      "evidence_source": "repository_evidence"
     },
     {
       "check_id": "REPO-WAF-21",
@@ -770,7 +836,8 @@
       "cli_or_iac_fix": "See .github/acl/access.yml",
       "doc_reference": "https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": "Repo GitOps -> .github/acl/access.yml"
+      "nav_path": "Repo GitOps -> .github/acl/access.yml",
+      "evidence_source": "repository_evidence"
     },
     {
       "check_id": "REPO-WAF-22",
@@ -786,7 +853,8 @@
       "cli_or_iac_fix": "See .github/compliance/inventory.yml",
       "doc_reference": "https://learn.github.com/well-architected/governance/recommendations/managing-repositories-at-scale/custom-properties-best-practices",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": "Repo GitOps -> .github/compliance/inventory.yml"
+      "nav_path": "Repo GitOps -> .github/compliance/inventory.yml",
+      "evidence_source": "repository_evidence"
     },
     {
       "check_id": "REPO-WAF-23",
@@ -802,55 +870,59 @@
       "cli_or_iac_fix": "See .github/policies/{jit,pop,branch-protection,triage}.yml",
       "doc_reference": "https://learn.github.com/well-architected/governance/recommendations/governance-policies-best-practices",
       "stage": "Stage 4: Repository Settings (General, Access, Rules, Actions, Security & Copilot)",
-      "nav_path": "Repo GitOps -> .github/policies/{jit,pop,branch-protection,triage}.yml"
+      "nav_path": "Repo GitOps -> .github/policies/{jit,pop,branch-protection,triage}.yml",
+      "evidence_source": "repository_evidence"
     },
     {
       "check_id": "ARC-WAF-01",
       "scope": "Observability & SRE",
       "pillar": "Architecture",
       "control_name": "Ephemeral ARC Runners on Private AKS (Terraform + Native Bicep + Diagnostic Runbook)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Validated in both Terraform (terraform/modules/azure-arc-aks/) and Bicep (bicep/azure-arc-aks/main.bicep)",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Dedicated private AKS, outbound long-poll, K8s containerMode (no DinD), no Spot VMs, Cilium IMDS block, Key Vault CSI",
-      "what_is_missing": "None \u2014 both Terraform and Bicep templates compile cleanly with zero errors.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Use custom runner images with Actions Archive Cache & Tool Cache in private ACR and keep runner version <=30 days old.",
       "cli_or_iac_fix": "az bicep build --file bicep/azure-arc-aks/main.bicep",
       "doc_reference": "https://learn.github.com/well-architected/architecture/recommendations/deploying-actions-runner-controller",
       "stage": "Stage 5: ARC on Private AKS, Microsoft Agent 365 & Azure SRE Agent",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "OBS-WAF-01",
       "scope": "Observability & SRE",
       "pillar": "Governance",
       "control_name": "Microsoft Agent 365 Observability, Purview DSPM for AI & Defender CloudAppEvents",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Configured in config/enterprise.yaml, config/agents.yaml & scripts/arc-aks/azure-monitor-kql-queries.kql",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Entra-authorized GitHub Audit Stream to Microsoft Agent 365 & Purview + Defender CloudAppEvents KQL hunting",
-      "what_is_missing": "None \u2014 Agent 365 Observability, Purview AIInvokeAgent/AIExecuteTool audit, and Defender KQL queries are integrated.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Provides unified oversight across GitHub Copilot agents, Microsoft Foundry/Copilot Studio agents, Purview sensitivity labels/DLP, and Entra Agent Access Packages.",
       "cli_or_iac_fix": "See scripts/arc-aks/azure-monitor-kql-queries.kql",
       "doc_reference": "https://learn.microsoft.com/microsoft-agent-365/admin/monitor-agents",
       "stage": "Stage 5: ARC on Private AKS, Microsoft Agent 365 & Azure SRE Agent",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "not_available_from_github_api"
     },
     {
       "check_id": "OBS-WAF-02",
       "scope": "Observability & SRE",
       "pillar": "Architecture",
       "control_name": "Azure SRE Agent Integration (GitHub App Connector + GitHub MCP + Review Mode)",
-      "verdict": "PASS",
+      "verdict": "NOT_ASSESSED",
       "severity": "High",
-      "current_state": "Configured in config/agents.yaml, architecture diagrams & KQL trace queries (gen_ai.agent.id, TraceId)",
+      "current_state": "Not assessed: no supported live GitHub API evidence was collected.",
       "recommended_state": "Azure SRE Agent connected via BYO GitHub App (Code Access + GitHub Connector + GitHub MCP) in Reader/Review Mode",
-      "what_is_missing": "None \u2014 Azure SRE Agent incident correlation (Azure Monitor/AKS -> GitHub commit/deployment -> remediation PR) is integrated.",
+      "what_is_missing": "This control requires additional GitHub portal evidence or a separate platform assessment.",
       "feedback_and_remediation": "Operate Azure SRE Agent in Reader/Review Mode so an SRE Administrator approves production mitigations and PRs before execution.",
       "cli_or_iac_fix": "See config/agents.yaml (azure_sre_agent section)",
       "doc_reference": "https://learn.microsoft.com/azure/sre-agent/github-connector",
       "stage": "Stage 5: ARC on Private AKS, Microsoft Agent 365 & Azure SRE Agent",
-      "nav_path": ""
+      "nav_path": "",
+      "evidence_source": "not_available_from_github_api"
     }
   ]
 }
