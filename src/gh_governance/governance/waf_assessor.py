@@ -145,17 +145,33 @@ class LiveWellArchitectedAssessor:
         envs_resp = self._safe_get(f"/repos/{owner}/{repo}/environments", {})
         envs = [e.get("name") for e in (envs_resp.get("environments") or []) if isinstance(e, dict)]
 
+        default_branch = repo_data.get("default_branch", "main")
+        tree_resp = self._safe_get(f"/repos/{owner}/{repo}/git/trees/{default_branch}?recursive=1", {})
+        remote_paths = {
+            item.get("path", "")
+            for item in (tree_resp.get("tree") or [])
+            if isinstance(item, dict) and item.get("path")
+        }
+
+        org_rulesets = self._safe_get(f"/orgs/{owner}/rulesets", []) if owner_type == "Organization" else []
+        org_props = self._safe_get(f"/orgs/{owner}/properties/schema", []) if owner_type == "Organization" else []
+        org_copilot = self._safe_get(f"/orgs/{owner}/copilot/billing", {}) if owner_type == "Organization" else {}
+
         return {
             "mode": "live_github_api",
             "owner": owner,
             "repo": repo,
             "owner_type": owner_type,
             "org": org_data,
+            "org_rulesets": org_rulesets if isinstance(org_rulesets, list) else [],
+            "org_props": org_props if isinstance(org_props, list) else [],
+            "org_copilot": org_copilot if isinstance(org_copilot, dict) else {},
             "repo_meta": repo_data,
             "rulesets": rulesets if isinstance(rulesets, list) else [],
             "actions_permissions": actions_perm if isinstance(actions_perm, dict) else {},
             "workflow_permissions": workflow_perm if isinstance(workflow_perm, dict) else {},
             "environments": envs,
+            "remote_paths": sorted(remote_paths),
         }
 
     @staticmethod
@@ -208,30 +224,51 @@ class LiveWellArchitectedAssessor:
         owner_type = snap["owner_type"]
         org = snap["org"] or {}
 
-        # Inspect local repository files for governance artifacts
-        has_codeowners = (self.repo_root / ".github" / "CODEOWNERS").exists()
-        has_copilot_setup = (self.repo_root / ".github" / "workflows" / "copilot-setup-steps.yml").exists() or (
-            self.repo_root / "templates" / "repository" / ".github" / "workflows" / "copilot-setup-steps.yml"
-        ).exists()
-        has_custom_agent = (self.repo_root / ".github" / "agents" / "governance-assessment-agent.md").exists()
-        has_managed_settings = (self.repo_root / "templates" / "github-private" / "copilot" / "managed-settings.json").exists()
-        has_apm_policy = (self.repo_root / "templates" / "github-private" / "policies" / "apm-policy.yaml").exists()
-        has_bicep = (self.repo_root / "bicep" / "azure-arc-aks" / "main.bicep").exists()
-        has_arc_diag = (self.repo_root / "scripts" / "arc-aks" / "Diagnose-ArcRunners.ps1").exists()
-        has_kql = (self.repo_root / "scripts" / "arc-aks" / "azure-monitor-kql-queries.kql").exists()
-        has_gitops_acl = (self.repo_root / ".github" / "acl" / "access.yml").exists()
-        has_gitops_inv = (self.repo_root / ".github" / "compliance" / "inventory.yml").exists()
-        has_gitops_jit_pop = (self.repo_root / ".github" / "policies" / "jit.yml").exists() and (
-            self.repo_root / ".github" / "policies" / "pop.yml"
-        ).exists()
-        has_org_policy_service = (
-            self.repo_root / "templates" / "github-private" / "policies" / "platformcontext.yml"
-        ).exists() and (
-            self.repo_root / "templates" / "github-private" / "policies" / "mandatory-files.yml"
-        ).exists()
+        # Inspect live remote repository tree (via GitHub API) OR local checkout when assessing the local repo
+        remote_paths = set(snap.get("remote_paths") or [])
+        is_local_repo = (f"{owner}/{repo}".lower() == "gitpavleenbali/github-enterprise-governance-as-code")
+
+        def _has_repo_file(*rel_candidates: str) -> bool:
+            for rel in rel_candidates:
+                norm = rel.replace("\\", "/")
+                if norm in remote_paths:
+                    return True
+                if is_local_repo and (self.repo_root / norm).exists():
+                    return True
+            return False
+
+        has_codeowners = _has_repo_file(".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
+        has_copilot_setup = _has_repo_file(
+            ".github/workflows/copilot-setup-steps.yml",
+            "templates/repository/.github/workflows/copilot-setup-steps.yml",
+        )
+        has_custom_agent = _has_repo_file(".github/agents/governance-assessment-agent.md") or any(
+            p.startswith(".github/agents/") and p.endswith(".md") for p in remote_paths
+        )
+        has_managed_settings = _has_repo_file(
+            "copilot/managed-settings.json",
+            "templates/github-private/copilot/managed-settings.json",
+        )
+        has_apm_policy = _has_repo_file(
+            "policies/apm-policy.yaml",
+            "templates/github-private/policies/apm-policy.yaml",
+        )
+        has_bicep = _has_repo_file("bicep/azure-arc-aks/main.bicep")
+        has_arc_diag = _has_repo_file("scripts/arc-aks/Diagnose-ArcRunners.ps1")
+        has_kql = _has_repo_file("scripts/arc-aks/azure-monitor-kql-queries.kql")
+        has_gitops_acl = _has_repo_file(".github/acl/access.yml")
+        has_gitops_inv = _has_repo_file(".github/compliance/inventory.yml")
+        has_gitops_jit_pop = _has_repo_file(".github/policies/jit.yml") and _has_repo_file(".github/policies/pop.yml")
+        has_org_policy_service = _has_repo_file(
+            "policies/platformcontext.yml",
+            "templates/github-private/policies/platformcontext.yml",
+        ) and _has_repo_file(
+            "policies/mandatory-files.yml",
+            "templates/github-private/policies/mandatory-files.yml",
+        )
 
         # Check workflow SHA pinning in .github/workflows
-        wf_files = list((self.repo_root / ".github" / "workflows").glob("*.yml"))
+        wf_files = list((self.repo_root / ".github" / "workflows").glob("*.yml")) if is_local_repo else []
         all_wf_sha_pinned = bool(wf_files) and all(
             "persist-credentials: false" in f.read_text(encoding="utf-8") for f in wf_files
         )

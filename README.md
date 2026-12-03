@@ -12,40 +12,23 @@
 
 ---
 
-## Compass: How to Start & Walk Through This Repository in Your Workshop
+## Compass: How to Start & Walk Through This Enterprise Governance Delivery Kit
 
-This repository is structured as a **live presenter and customer navigation guide** for a mature enterprise audience (Enterprise Owners, Organization Owners, Platform Engineers, Security Architects, and FinOps Leads).
+This repository is structured as a **repeatable Enterprise Governance Delivery Kit and Master Navigator** for Enterprise Owners, Organization Owners, Platform Engineers, Security Architects, and FinOps Leads.
 
-### Quick Start: End-to-End Self-Guiding Initial Assessment Wizard (`Start-GitHubInitialAssessment.ps1`)
-
-Any customer or administrator can clone this repository and run **`.\Start-GitHubInitialAssessment.ps1`**. The wizard is **100% self-guiding and zero-password**:
-
-1. **Stage 0A — Self-Guiding Dependency & Prerequisite Auto-Builder (`[Y/n]`):**
-   - Automatically checks for `git`, GitHub CLI (`gh`), Python 3.11+, and the local `.venv` packages (`PyYAML`, `jsonschema`, `requests`).
-   - If anything is missing, it asks for `[Y/n]` approval in the terminal and installs/builds it automatically.
-2. **Stage 0B — Zero-Password GitHub Browser Sign-In Window & Auto-Discovery:**
-   - **Never asks you to type a password, token, or username in the script.**
-   - Launches the official **GitHub Browser Sign-In Window** (`gh auth login --web`) when needed (or when `-InteractiveLogin` is passed).
-   - Once signed in, it automatically queries the GitHub API (`/user`, `/user/orgs`) and `git remote` to discover your signed-in account, organizations, and target repository.
-3. **Stages 1–5 — 50-Control Live Assessment + Dual Output (Terminal Table + Persistent Disk Records):**
-   - Displays a color-coded **6-Stage Scorecard & Executive Summary Table** directly in the terminal.
-   - **Saves permanent records to disk** in `docs/assessment/` (plus timestamped audit snapshots in `docs/assessment/history/`) so the assessment remains available even after the terminal closes!
-
-```powershell
-# Step 1: Clone the repository and set your working directory
-git clone https://github.com/gitpavleenbali/github-enterprise-governance-as-code.git
-cd "github-enterprise-governance-as-code"
-# (Or locally: cd "C:\CodeSpace\MS Customers\Uniper\GitHub Admin Workshop\GH Admin Code")
-
-# Step 2: Run the Self-Guiding Wizard (auto-checks dependencies, auto-discovers account & repo, saves HTML/MD/CSV/JSON)
-.\Start-GitHubInitialAssessment.ps1
-
-# Step 3: Launch the GitHub Browser Sign-In Window and auto-open the interactive HTML Scorecard in your browser:
-.\Start-GitHubInitialAssessment.ps1 -InteractiveLogin -OpenHtmlReport
-```
+### 1. How to Start & Use This Delivery Kit
+1. **Open Two Views Side-by-Side:**
+   - **View A — Live Interactive Architecture & Governance Portal (GitHub Pages):** **[`https://gitpavleenbali.github.io/github-enterprise-governance-as-code/`](https://gitpavleenbali.github.io/github-enterprise-governance-as-code/)**
+     *(Use **Tab 1** to zoom/click into the 4 vector architecture diagrams, **Tab 2** for the Layered Enterprise → Org → Repo → AI Navigator & GitOps Policy Service Matrix, **Tab 3** for Cloud Agents, Remote Agents & Agentic Workflows (`gh-aw`), and **Tab 4** for the 12-Module Reference Walkthrough).*
+   - **View B — This GitHub Repository Root (`README.md`):** Use the **7-Module Architecture & Implementation Roadmap** below to inspect the declarative YAML configs, `.github/` GitOps policy files, Terraform/Bicep modules, `.github-private` templates, and REST API scripts.
+2. **Understand the Two Core Delivery Pillars:**
+   - **Pillar I (`Phase 1 · Govern — Decide & Configure`):** Structure **Enterprise → Organization → Repository → Copilot AI Controls & Agent Boundaries** so policies cascade top-down via tighten-only inheritance without blocking developer velocity.
+   - **Pillar II (`Phase 2 · Operate & Measure`):** Run and measure those decisions in production — **Reporting & Analytics (NDJSON APIs, 30-day inactive seat reclamation, AI Credits FinOps)**, **Ephemeral ARC Runners on Private AKS**, and **Real-Time Audit Streaming to Microsoft Sentinel, Agent 365 & Azure SRE Agent**.
+3. **Step-by-Step Execution & Live Demo Guide:**
+   - When you are ready to execute the live assessment or run any module demo against your own environment, follow **[`docs/demo-guide.md`](docs/demo-guide.md)** (*Step-by-Step Assessment & Live Demo Execution Guide*).
 
 #### How GitHub Cloud Agent, Remote Agents, Custom Agents & Agentic Workflows (`gh-aw`) Fit Together
-*(Why "Cloud Agents / Remote Agents" may not appear in a personal account Settings menu: In the GitHub Web UI, `AI Controls → Agents` and `Organization Settings → Copilot → Coding agent` are Enterprise/Organization-level menus. On a personal account (`owner.type = User`), GitHub hides those sidebar tabs, while repository-level Custom Agents (`.github/agents/*.md`), `copilot-setup-steps.yml`, and GitHub Agentic Workflows (`gh-aw`) run directly inside the repository.)*
+*(Note on GitHub Portal Menus: In the GitHub Web UI, `AI Controls → Agents` and `Organization Settings → Copilot → Coding agent` are Enterprise/Organization-level menus. On a personal account (`owner.type = User`), GitHub hides those sidebar tabs, while repository-level Custom Agents (`.github/agents/*.md`), `copilot-setup-steps.yml`, and GitHub Agentic Workflows (`gh-aw`) run directly inside the repository.)*
 
 | Agent Surface | What It Is | Where It Lives in This Repo | Security & Governance Boundary |
 |---|---|---|---|
@@ -55,30 +38,39 @@ cd "github-enterprise-governance-as-code"
 | **4. GitHub Agentic Workflows (`gh-aw` + `APM`)** | Markdown playbooks (`.agentic.md`) compiled into a **5-job capability-separated GitHub Actions pipeline**. | [`.github/agentic-workflows/`](.github/agentic-workflows/) · [`.github/workflows/agentic-platform-ops.yml`](.github/workflows/agentic-platform-ops.yml) · [`apm-policy.yaml`](templates/github-private/policies/apm-policy.yaml) | `activation → agent (0 write tokens) → detection → safe_outputs → conclusion` + SHA-pinned APM skills. |
 | **5. Microsoft Agent 365 & Azure SRE Agent** | Enterprise observability & incident response plane across Purview DSPM for AI, Defender XDR, and Azure Monitor. | [`config/agents.yaml`](config/agents.yaml) · [`scripts/arc-aks/azure-monitor-kql-queries.kql`](scripts/arc-aks/azure-monitor-kql-queries.kql) | Purview `AIInvokeAgent`/`AIExecuteTool` audit + Azure SRE Agent in **Review Mode** (`TraceId` ↔ GitHub PRs). |
 
-#### What `.\Start-GitHubInitialAssessment.ps1` Evaluates Stage-by-Stage (50 Controls):
-- **Stage 0 — GitHub Authentication & Account Scope Discovery:** Verifies `gh` CLI login (or launches interactive browser login with `-InteractiveLogin`), detects User vs Organization account, and binds API credentials.
+---
+
+### 2. Understanding the 6-Stage Initial Assessment Architecture (`Start-GitHubInitialAssessment.ps1`)
+
+Once you have reviewed the governance layers above, any administrator can run the **Self-Guiding 6-Stage Initial Assessment Wizard (`.\Start-GitHubInitialAssessment.ps1`)** against **their own GitHub account, Organization, Enterprise, and Repository** (see **[`docs/demo-guide.md`](docs/demo-guide.md)** for full step-by-step execution instructions):
+
+- **Stage 0 — Self-Guiding Dependency Builder & Zero-Password Browser Sign-In:**
+  - **Stage 0A (Auto-Dependencies):** Checks for `git`, GitHub CLI (`gh`), Python 3.11+, and local `.venv` packages (`PyYAML`, `jsonschema`, `requests`). If anything is missing, it asks `[Y/n]` in the terminal and installs/builds it automatically.
+  - **Stage 0B (Browser OAuth & Scope Selector):** Opens the official **GitHub Browser Sign-In Window** (`gh auth login --web` — zero passwords or tokens typed in the script), queries your live GitHub account (`/user`) and Organizations (`/user/orgs`), and lets you select **your own Organization and Repository** interactively.
 - **Stage 1 — Enterprise Top-Nav (`Overview` | `Organizations` | `People` | `Policies` | `GitHub Connect` | `Security` | `Billing and licensing`):** Evaluates GHEC + EMU, EU Data Residency, single-primary-org topology, Entra SAML/SCIM, 2–5 Owners w/ PIM, Custom Enterprise Roles, PAT/Deploy Key restrictions, IP Allow List, Enterprise Security Configurations (`enterprise_enforced`), and **GitHub AI Credits ($0.01/cr; 1,900/3,900 pooled + ULBs & Cost Centers)**.
-- **Stage 2 — Enterprise AI Controls Left-Nav (`Agents` | `Copilot` | `MCP`):** Evaluates `.github-private` configuration source (`copilot/managed-settings.json` with `disableBypassPermissionsMode: true`), Partner Agents, **GitHub Agentic Workflows (`gh-aw`) + APM (`apm-policy.yaml`)**, Access Management, Content Exclusion, Allowed Models (fail-closed default), Public Code Matching (`block`), **GitHub Spark (`Force Spark repo creation within the organization`)**, **Editor Preview Features**, and **Azure API Center v0.1 MCP Registry**.
-- **Stage 3 — Organization Settings Left-Nav (`Access` | `Code, planning, and automation` | `Copilot`):** Evaluates Billing & Plans, Organization/Repository Roles & Security Managers, Member Privileges (`Base permissions: No permission`, block public repos/pages/forking), Import/Export & Moderation, Repository Custom Properties (`repository_tier`) & Layered Branch/Tag/Push Rulesets, Codespaces port forwarding, and **Organization Copilot** (*Access, Policies, Models, Custom Instructions, Custom Model [Preview/BYOK], Content Exclusion, Coding Agent*).
-- **Stage 4 — Repository Settings Left-Nav (`General` | `Access` | `Code and automation` | `Security` | `Copilot`):** Queries live GitHub REST API (`2026-03-10`) for Visibility, Default Branch (`main`), Squash Merge strategy, `delete_branch_on_merge`, `web_commit_signoff_required`, Wiki surface, `.github/CODEOWNERS`, Active Rulesets, `GITHUB_TOKEN` (`read-only`), Full Commit SHA Pinning, Protected Environments (`staging`/`production` OIDC), **GitHub Models (Preview)**, Webhooks, Secret Scanning, Push Protection, Validity Checks, Non-Provider/AI Secrets, Dependabot, and **Repository Copilot** (*Content Exclusion, Code Review, Coding Agent, `copilot-setup-steps.yml`, `.github/agents/`*).
+- **Stage 2 — Enterprise AI Controls Left-Nav (`Agents` | `Copilot` | `MCP`):** Evaluates `.github-private` configuration source (`copilot/managed-settings.json` with `disableBypassPermissionsMode: true`), Partner/Remote Agents, **GitHub Agentic Workflows (`gh-aw`) + APM (`apm-policy.yaml`)**, Access Management, Content Exclusion, Allowed Models (fail-closed default), Public Code Matching (`block`), **GitHub Spark (`Force Spark repo creation within the organization`)**, **Editor Preview Features**, and **Azure API Center v0.1 MCP Registry**.
+- **Stage 3 — Organization Settings Left-Nav (`Access` | `Code, planning, and automation` | `Copilot`) & `.github-private/policies/` GitOps:** Queries your live GitHub Organization REST API (`/orgs/{org}`, `/orgs/{org}/rulesets`, `/orgs/{org}/properties/schema`, `/orgs/{org}/copilot/billing`) for Billing & Plans, Org/Repo Roles & Security Managers, Member Privileges (`Base permissions: No permission`, block public repos/pages/forking), Repository Custom Properties (`repository_tier`), Layered Branch/Tag/Push Rulesets, Codespaces, Organization Copilot, and the 7-file `.github-private/policies/*.yml` GitOps bundle.
+- **Stage 4 — Live Repository Settings Left-Nav (`General` | `Access` | `Code and automation` | `Security` | `Copilot`) & `.github/` GitOps:** Queries your live Repository via GitHub REST API (`2026-03-10`) and Git Tree (`/repos/{owner}/{repo}/git/trees/{branch}?recursive=1`) across 23 controls: Visibility, Default Branch (`main`), Squash Merge, `delete_branch_on_merge`, `web_commit_signoff_required`, Wiki surface, `.github/CODEOWNERS`, Active Rulesets, `GITHUB_TOKEN` (`read-only`), Full Commit SHA Pinning, Protected Environments (`staging`/`production` OIDC), GitHub Models, Webhooks, Secret Scanning, Push Protection, Validity Checks, Non-Provider/AI Secrets, Dependabot, Repository Copilot, and `.github/{acl,compliance,policies}/*.yml`.
 - **Stage 5 — Ephemeral ARC on Private AKS, Microsoft Agent 365 Observability & Azure SRE Agent:** Evaluates Terraform & Native Bicep ARC landing zone, **Microsoft Agent 365** (Purview DSPM for AI `AIInvokeAgent`/`AIExecuteTool` + Defender `CloudAppEvents`), and **Azure SRE Agent** (`Review Mode` + BYO GitHub App + MCP + `TraceId` KQL).
 
-#### Generated Customer-Shareable Assessment Outputs:
-- **Live Interactive HTML Scorecard (GitHub Pages):** [`docs/assessment/well-architected-assessment.html`](https://gitpavleenbali.github.io/github-enterprise-governance-as-code/assessment/well-architected-assessment.html)
+#### How Customers Run the Assessment on Their Own GitHub Account (Full Details in [`docs/demo-guide.md`](docs/demo-guide.md)):
+```powershell
+# 1. Clone this repository and open PowerShell 7 in the repo root
+git clone https://github.com/gitpavleenbali/github-enterprise-governance-as-code.git
+cd github-enterprise-governance-as-code
+
+# 2. Run the Self-Guiding Wizard (checks/builds dependencies, opens GitHub Browser Sign-In, and prompts you to pick YOUR Org & Repo)
+.\Start-GitHubInitialAssessment.ps1 -InteractiveLogin -OpenHtmlReport
+
+# 3. Or pass your own Enterprise, Organization, and Repository directly:
+.\Start-GitHubInitialAssessment.ps1 -Enterprise "<your-enterprise>" -Owner "<your-org>" -Repo "<your-repo>" -OpenHtmlReport
+```
+
+#### Persistent Assessment Records Generated on Every Run:
+- **Interactive HTML Assessment Scorecard:** [`docs/assessment/well-architected-assessment.html`](https://gitpavleenbali.github.io/github-enterprise-governance-as-code/assessment/well-architected-assessment.html) *(persists locally in `docs/assessment/` and `docs/assessment/history/` even after the terminal closes)*
 - **Downloadable Excel-Ready CSV in Repo:** [`docs/assessment/well-architected-assessment.csv`](https://gitpavleenbali.github.io/github-enterprise-governance-as-code/assessment/well-architected-assessment.csv)
 - **Markdown & JSON Assessment Reports in Repo:** [`docs/assessment/well-architected-assessment.md`](docs/assessment/well-architected-assessment.md) · [`docs/assessment/well-architected-assessment.json`](docs/assessment/well-architected-assessment.json)
 - **Native Excel Workbook (General Label):** [GitHub Governance and Well-Architected Assessment.xlsx](https://microsofteur-my.sharepoint.com/personal/pavleenbali_microsoft_com/_layouts/15/Doc.aspx?sourcedoc=%7B93479D67-536E-469C-B114-B936055250AC%7D&file=GitHub%20Governance%20and%20Well-Architected%20Assessment.xlsx&action=default&mobileredirect=true)
-
----
-
-### How to Use This Enterprise Delivery Kit
-1. **Open Two Views Side-by-Side:**
-   - **View A — Live Interactive Architecture & Governance Portal (GitHub Pages):** **[`https://gitpavleenbali.github.io/github-enterprise-governance-as-code/`](https://gitpavleenbali.github.io/github-enterprise-governance-as-code/)**
-     *(Use **Tab 1** to zoom/click into the 4 vector architecture diagrams, **Tab 2** for the Layered Enterprise → Org → Repo → AI Navigator & GitOps Policy Service Matrix, and **Tab 3** for the 12-Module Reference Walkthrough).*
-   - **View B — This GitHub Repository Root (`README.md`):** Use the **7-Module Architecture & Implementation Roadmap** below to inspect the declarative YAML configs, `.github/` GitOps policy files, Terraform/Bicep modules, `.github-private` templates, and REST API scripts.
-2. **Two Core Delivery Pillars:**
-   - **Pillar I (`Phase 1 · Govern — Decide & Configure`):** Structure **Enterprise → Organization → Repository → Copilot AI Controls & Agent Boundaries** so policies cascade top-down via tighten-only inheritance without blocking developer velocity.
-   - **Pillar II (`Phase 2 · Operate & Measure`):** Run and measure those decisions in production — **Reporting & Analytics (NDJSON APIs, 30-day inactive seat reclamation, AI Credits FinOps)**, **Ephemeral ARC Runners on Private AKS**, and **Real-Time Audit Streaming to Microsoft Sentinel, Agent 365 & Azure SRE Agent**.
 
 ---
 
@@ -92,7 +84,7 @@ cd "github-enterprise-governance-as-code"
 | **Module 4**<br>*Phase 1 · Govern* | **Layer 4: Copilot AI Controls, Models, Cloud Agent, `.github-private` & MCP** | • [`config/copilot.yaml`](config/copilot.yaml)<br>• [`config/ai-models.yaml`](config/ai-models.yaml)<br>• [`config/agents.yaml`](config/agents.yaml)<br>• [`config/mcp.yaml`](config/mcp.yaml)<br>• [`templates/github-private/copilot/managed-settings.json`](templates/github-private/copilot/managed-settings.json)<br>• [`templates/github-private/policies/apm-policy.yaml`](templates/github-private/policies/apm-policy.yaml)<br>• [`.github/workflows/copilot-setup-steps.yml`](.github/workflows/copilot-setup-steps.yml) | **Enterprise → AI Controls →** Agents, Copilot (Features & Models), MCP Registry | **Enterprise wins on conflict.** Adopt a **Guarded** default stance: fail-closed (`disabled`) on unreviewed new models/features; dynamic live catalog validation before `PATCH /copilot/model-policies`; **5 Safety Gates for Copilot Cloud Agent** (isolated `copilot/*` branch, Draft PR, human CI approval, CODEOWNERS, org-enforced Agent Firewall allowlist + automatic commit signing); **`.github-private/copilot/managed-settings.json`** (`disableBypassPermissionsMode: true`); **Azure API Center v0.1 MCP Registry**; and **`gh-aw` + APM** skill SHA pinning. | `.\scripts\Invoke-Governance.ps1 -Command copilot -Action plan -Environment prod -Mock` |
 | **Module 5**<br>*Phase 2 · Operate & Measure* | **Layer 5A: Reporting, Analytics & AI Credits FinOps (June 2026)** | • [`config/billing-reporting.yaml`](config/billing-reporting.yaml)<br>• [`src/gh_governance/reporting/analytics.py`](src/gh_governance/reporting/analytics.py)<br>• [`src/gh_governance/copilot/policies.py`](src/gh_governance/copilot/policies.py)<br>• [`docs/reporting-analytics.md`](docs/reporting-analytics.md) | **Enterprise → Insights →** Copilot Usage & **Billing →** AI Credits, Budgets, Cost Centers | Combine **Native Dashboards + CSV/NDJSON Exports + REST APIs** (`enterprise-28-day/latest`, `users-28-day/latest`, `repos-1-day`, `ai_credit/usage`). Govern **GitHub AI Credits** ($0.01/credit; 1,900 Business / 3,900 Enterprise pooled monthly) using **4 Concurrent Budget Scopes**: **User-Level Budgets (ULB)** for fair access during the *Included Phase*, and **Cost Center / Org / Enterprise budgets** for financial control during the *Metered Phase*. Reclaim seats inactive >30 days via `/copilot/billing/seats`. | `.\scripts\Invoke-Governance.ps1 -Command report -Mock` |
 | **Module 6**<br>*Phase 2 · Operate & Measure* | **Layer 5B: GitHub Actions & ARC Ephemeral Runners on Private AKS** | • [`config/arc-aks.yaml`](config/arc-aks.yaml)<br>• [`terraform/modules/azure-arc-aks/main.tf`](terraform/modules/azure-arc-aks/main.tf)<br>• [`scripts/arc-aks/values-controller.yaml`](scripts/arc-aks/values-controller.yaml)<br>• [`scripts/arc-aks/values-runner-scale-set.yaml`](scripts/arc-aks/values-runner-scale-set.yaml)<br>• [`scripts/arc-aks/Diagnose-ArcRunners.ps1`](scripts/arc-aks/Diagnose-ArcRunners.ps1)<br>• [`docs/arc-aks-runners.md`](docs/arc-aks-runners.md) | **Org → Settings → Actions →** Runner groups & **Azure Portal →** Private AKS / Container Insights | Follow **GitHub Well-Architected ARC Guidance**: Dedicated AKS cluster for ARC only, **zero inbound ports** (outbound HTTPS long-poll), **Kubernetes `containerMode`** (no privileged DinD), **no Spot VMs** (ARC jobs cannot be preempted), custom runner image with **Actions Archive Cache & Tool Cache** (<=30 days version age), **single label per scale set**, **Cilium IMDS `169.254.169.254` block**, **Key Vault CSI** for GitHub App key, **Private ACR**, and **CronJob pre-scaling**. | `.\scripts\arc-aks\Diagnose-ArcRunners.ps1` |
-| **Module 7**<br>*Phase 2 · Operate & Measure* | **Layer 5C: Security Observability (Sentinel + Agent 365 + Azure SRE Agent), Live WAF Assessment & Zero-Terraform Options** | • [`Start-GitHubInitialAssessment.ps1`](Start-GitHubInitialAssessment.ps1)<br>• [`.github/agents/governance-assessment-agent.md`](.github/agents/governance-assessment-agent.md)<br>• [`docs/assessment/well-architected-assessment.md`](docs/assessment/well-architected-assessment.md)<br>• [`scripts/arc-aks/azure-monitor-kql-queries.kql`](scripts/arc-aks/azure-monitor-kql-queries.kql)<br>• [`bicep/azure-arc-aks/main.bicep`](bicep/azure-arc-aks/main.bicep)<br>• [`scripts/powershell-native/`](scripts/powershell-native/) | **Microsoft Sentinel / Purview DSPM for AI / Azure SRE Agent** & **Live WAF Scorecard** (`docs/assessment/well-architected-assessment.html`) | Stream Audit Logs (`actor_is_agent`, `agent_session_id`) to **Event Hubs → Sentinel** and **Microsoft Agent 365 / Purview DSPM for AI** (`AIInvokeAgent`, `AIExecuteTool`, Defender `CloudAppEvents`). Connect **Azure SRE Agent** (`Review Mode` + BYO GitHub App + MCP) for incident-to-PR correlation. Run `.\Start-GitHubInitialAssessment.ps1` or assign the **Cloud Agent** to get instant verdicts & remediation feedback. | `.\Start-GitHubInitialAssessment.ps1 -Owner "gitpavleenbali" -Repo "github-enterprise-governance-as-code"` |
+| **Module 7**<br>*Phase 2 · Operate & Measure* | **Layer 5C: Security Observability (Sentinel + Agent 365 + Azure SRE Agent), Live WAF Assessment & Zero-Terraform Options** | • [`Start-GitHubInitialAssessment.ps1`](Start-GitHubInitialAssessment.ps1)<br>• [`docs/demo-guide.md`](docs/demo-guide.md)<br>• [`.github/agents/governance-assessment-agent.md`](.github/agents/governance-assessment-agent.md)<br>• [`docs/assessment/well-architected-assessment.md`](docs/assessment/well-architected-assessment.md)<br>• [`scripts/arc-aks/azure-monitor-kql-queries.kql`](scripts/arc-aks/azure-monitor-kql-queries.kql)<br>• [`bicep/azure-arc-aks/main.bicep`](bicep/azure-arc-aks/main.bicep)<br>• [`scripts/powershell-native/`](scripts/powershell-native/) | **Microsoft Sentinel / Purview DSPM for AI / Azure SRE Agent** & **Live WAF Scorecard** (`docs/assessment/well-architected-assessment.html`) | Stream Audit Logs (`actor_is_agent`, `agent_session_id`) to **Event Hubs → Sentinel** and **Microsoft Agent 365 / Purview DSPM for AI** (`AIInvokeAgent`, `AIExecuteTool`, Defender `CloudAppEvents`). Connect **Azure SRE Agent** (`Review Mode` + BYO GitHub App + MCP) for incident-to-PR correlation. Run `.\Start-GitHubInitialAssessment.ps1` or assign the **Cloud Agent** to get instant verdicts & remediation feedback. | `.\Start-GitHubInitialAssessment.ps1 -InteractiveLogin -OpenHtmlReport` |
 
 ---
 
@@ -156,24 +148,24 @@ templates/github-private/
 
 ---
 
-## Live Well-Architected Assessment & Copilot Cloud Agent Demo (Bind to `gitpavleenbali`)
+## Live Well-Architected Assessment & Copilot Cloud Agent Execution (See [`docs/demo-guide.md`](docs/demo-guide.md))
 
-You can assess your live GitHub account/organization and repository settings against the **GitHub Well-Architected Framework** (5 Pillars) and **Microsoft Zero Trust Reference Architecture** in two ways:
+You can assess your live GitHub account/organization and repository settings against the **GitHub Well-Architected Framework** (5 Pillars) and **Microsoft Zero Trust Reference Architecture** in three ways (full walkthrough in **[`docs/demo-guide.md`](docs/demo-guide.md)**):
 
-### Way 1: Run the Live GitHub API Assessment Script in Your Terminal
-Binds directly to your authenticated `gh` CLI token for `gitpavleenbali` (or any target `-Owner` / `-Repo`), queries the live GitHub REST API (`2026-03-10`), prints a color-coded terminal table of **Verdicts (`PASS`, `WARN`, `FAIL`, `ORG_UPGRADE_REQUIRED`)**, **What Is Missing**, and **Actionable Feedback**, and writes the complete assessment package into [`docs/assessment/`](docs/assessment/):
+### Way 1: Run the Self-Guiding Initial Assessment Wizard in Your Terminal
+Binds directly to your authenticated GitHub account via Browser OAuth (`gh auth login --web`), queries the live GitHub REST API (`2026-03-10`) across **50 controls**, prints a color-coded terminal table of **Verdicts (`PASS`, `WARN`, `FAIL`, `ORG_UPGRADE_REQUIRED`)**, **What Is Missing**, and **Actionable Feedback**, and writes the permanent assessment package into [`docs/assessment/`](docs/assessment/):
 
 ```powershell
-# PowerShell 7+ (binds live to api.github.com for gitpavleenbali/github-enterprise-governance-as-code)
-.\scripts\Invoke-LiveGitHubWellArchitectedAssessment.ps1 -Owner "gitpavleenbali" -Repo "github-enterprise-governance-as-code"
+# PowerShell 7+ (Self-guiding: checks/builds dependencies, opens GitHub Browser Sign-In, and lets you select YOUR Org & Repo)
+.\Start-GitHubInitialAssessment.ps1 -InteractiveLogin -OpenHtmlReport
 
-# Or via the Python governance CLI:
-.\scripts\Invoke-Governance.ps1 -Command waf-assess
+# Or target a specific Organization and Repository directly:
+.\Start-GitHubInitialAssessment.ps1 -Enterprise "<your-enterprise>" -Owner "<your-org>" -Repo "<your-repo>" -OpenHtmlReport
 ```
 
 **Generated Customer-Shareable Assessment Artifacts in [`docs/assessment/`](docs/assessment/):**
 - [`docs/assessment/well-architected-assessment.html`](docs/assessment/well-architected-assessment.html) — Standalone interactive HTML Scorecard (also live on GitHub Pages)
-- [`docs/assessment/well-architected-assessment.md`](docs/assessment/well-architected-assessment.md) — Executive Verdict Summary & 28-Control Matrix
+- [`docs/assessment/well-architected-assessment.md`](docs/assessment/well-architected-assessment.md) — Executive Verdict Summary & 50-Control Matrix
 - [`docs/assessment/well-architected-assessment.csv`](docs/assessment/well-architected-assessment.csv) — UTF-8 BOM CSV spreadsheet ready to open in Microsoft Excel
 - [`docs/assessment/well-architected-assessment.json`](docs/assessment/well-architected-assessment.json) — Machine-readable JSON payload
 
@@ -356,6 +348,7 @@ az bicep build-params --file bicep/azure-arc-aks/main.bicepparam
 
 | Document | Scope |
 |---|---|
+| [`docs/demo-guide.md`](docs/demo-guide.md) | **Step-by-Step Self-Service Assessment (`Start-GitHubInitialAssessment.ps1`) & Live Demo Execution Guide** for your own GitHub account, Organization, Enterprise, and Repositories |
 | [`docs/architecture.md`](docs/architecture.md) | 6-layer reference architecture, 3 delivery gates, and Architectural Decision Records (ADRs) |
 | [`docs/api-coverage.md`](docs/api-coverage.md) | Verified Terraform (`v6.13.0`) vs GitHub REST API (`2026-03-10`) vs Manual UI matrix |
 | [`docs/permissions-matrix.md`](docs/permissions-matrix.md) | Minimum GitHub App / Custom Enterprise Role / Fine-Grained & Classic PAT permissions |

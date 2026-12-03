@@ -255,21 +255,65 @@ if (-not $OfflineMock) {
             }
         } catch {}
 
-        # Auto-populate Owner and Repo if the caller did not specify them
+        # Auto-discover or interactively select the customer's OWN Organization/Account and Repository
         if ([string]::IsNullOrWhiteSpace($Owner)) {
-            $Owner = if ($gitRemoteOwner) { $gitRemoteOwner } else { $activeAccount }
-        }
-        if ([string]::IsNullOrWhiteSpace($Repo)) {
-            if ($Owner -eq $gitRemoteOwner -and $gitRemoteRepo) {
-                $Repo = $gitRemoteRepo
+            $candidateOwners = @($activeAccount) + @($discoveredOrgs | Where-Object { $_ -ne $activeAccount })
+            if ($isInteractiveSession -and $candidateOwners.Count -gt 0) {
+                Write-Host "`n  Discovered GitHub Accounts / Organizations for '$activeAccount':" -ForegroundColor Cyan
+                for ($i = 0; $i -lt $candidateOwners.Count; $i++) {
+                    $tag = if ($i -eq 0) { "Signed-in Account (Default)" } else { "GitHub Organization" }
+                    Write-Host ("    [{0}] {1} ({2})" -f ($i + 1), $candidateOwners[$i], $tag) -ForegroundColor White
+                }
+                $ownerChoice = Read-Host "  ? Select number [1-$($candidateOwners.Count)] or type Organization/Owner name [Press Enter for '$($candidateOwners[0])']"
+                if ([string]::IsNullOrWhiteSpace($ownerChoice)) {
+                    $Owner = $candidateOwners[0]
+                } elseif ($ownerChoice -match '^\d+$' -and [int]$ownerChoice -ge 1 -and [int]$ownerChoice -le $candidateOwners.Count) {
+                    $Owner = $candidateOwners[[int]$ownerChoice - 1]
+                } else {
+                    $Owner = $ownerChoice.Trim()
+                }
             } else {
-                try {
-                    $reposResp = Invoke-RestMethod -Method Get -Uri "https://api.github.com/users/$Owner/repos?sort=updated&per_page=5" -Headers $headers -TimeoutSec 15
-                    if ($reposResp -and $reposResp.Count -gt 0) {
-                        $Repo = $reposResp[0].name
-                    }
-                } catch {}
-                if ([string]::IsNullOrWhiteSpace($Repo)) { $Repo = $gitRemoteRepo }
+                $Owner = if ($activeAccount -and $activeAccount -ne 'offline-mock') { $activeAccount } else { $gitRemoteOwner }
+            }
+        }
+
+        if ([string]::IsNullOrWhiteSpace($Repo)) {
+            $discoveredRepos = @()
+            try {
+                $repoEndpoint = if ($discoveredOrgs -contains $Owner) {
+                    "https://api.github.com/orgs/$Owner/repos?sort=updated&per_page=10"
+                } else {
+                    "https://api.github.com/users/$Owner/repos?sort=updated&per_page=10"
+                }
+                $reposResp = Invoke-RestMethod -Method Get -Uri $repoEndpoint -Headers $headers -TimeoutSec 15
+                if ($reposResp) {
+                    $discoveredRepos = @($reposResp | ForEach-Object { $_.name })
+                }
+            } catch {}
+
+            $defaultCandidateRepo = if ($discoveredRepos -contains $gitRemoteRepo) {
+                $gitRemoteRepo
+            } elseif ($discoveredRepos.Count -gt 0) {
+                $discoveredRepos[0]
+            } else {
+                $gitRemoteRepo
+            }
+
+            if ($isInteractiveSession -and $discoveredRepos.Count -gt 0) {
+                Write-Host "`n  Discovered Repositories under '$Owner':" -ForegroundColor Cyan
+                for ($j = 0; $j -lt $discoveredRepos.Count; $j++) {
+                    Write-Host ("    [{0}] {1}/{2}" -f ($j + 1), $Owner, $discoveredRepos[$j]) -ForegroundColor White
+                }
+                $repoChoice = Read-Host "  ? Select number [1-$($discoveredRepos.Count)] or type Repository name [Press Enter for '$defaultCandidateRepo']"
+                if ([string]::IsNullOrWhiteSpace($repoChoice)) {
+                    $Repo = $defaultCandidateRepo
+                } elseif ($repoChoice -match '^\d+$' -and [int]$repoChoice -ge 1 -and [int]$repoChoice -le $discoveredRepos.Count) {
+                    $Repo = $discoveredRepos[[int]$repoChoice - 1]
+                } else {
+                    $Repo = $repoChoice.Trim()
+                }
+            } else {
+                $Repo = $defaultCandidateRepo
             }
         }
 

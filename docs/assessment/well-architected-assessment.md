@@ -1,7 +1,7 @@
 # GitHub Well-Architected & Microsoft Zero Trust Assessment — `gitpavleenbali/github-enterprise-governance-as-code`
 
 - **Assessed Target:** `gitpavleenbali/github-enterprise-governance-as-code` (Account Type: **User**)
-- **Execution Mode:** `live_github_api` at `2026-12-03T09:02:29.393086+00:00`
+- **Execution Mode:** `live_github_api` at `2026-12-03T09:12:50.937083+00:00`
 - **Overall Well-Architected Readiness Score:** **76.0%** (Repository Score: **52.2%**)
 - **Verdict Breakdown (50 Controls):** **35 PASS** · **6 WARN** · **5 FAIL** · **4 ORG_UPGRADE_REQUIRED**
 
