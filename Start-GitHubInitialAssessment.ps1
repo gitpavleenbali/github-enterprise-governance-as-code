@@ -867,8 +867,28 @@ Write-AssessmentArtifact -Label 'history_html' -Path $histHtml
 Write-AssessmentArtifact -Label 'history_md' -Path $histMd
 
 $htmlReportFile = Join-Path $resolvedOutDir "well-architected-assessment.html"
-if ($OpenHtmlReport -and (-not $NoBrowser) -and (Test-Path $htmlReportFile)) {
+$xlsxReportFile = Join-Path $resolvedOutDir "well-architected-assessment.xlsx"
+$openedBrowser = $false
+if (($OpenHtmlReport -or $isInteractiveSession) -and (-not $NoBrowser) -and (Test-Path $htmlReportFile)) {
     Write-Host "`n  -> Opening interactive HTML Assessment Report in default browser..." -ForegroundColor Cyan
     Start-Process $htmlReportFile
+    $openedBrowser = $true
 }
+
+$failedChecks = @($fullReport.checks | Where-Object { $_.verdict -eq 'FAIL' })
+Write-Host "`n==============================================================================================" -ForegroundColor Cyan
+Write-Host "| ASSESSMENT COMPLETE — BRIEF SUMMARY                                                        |" -ForegroundColor Cyan
+Write-Host "==============================================================================================" -ForegroundColor Cyan
+Write-Host ("  Scope Audited   : Enterprise={0} | Org/Account={1} | Repository={2}" -f $(if ($Enterprise) { $Enterprise } else { 'Not selected' }), $Owner, $(if ($Repo) { $Repo } else { 'Skipped' })) -ForegroundColor White
+Write-Host ("  Verified Score  : {0}% ({1} PASS, {2} WARN, {3} FAIL across {4} live controls; {5} NOT_ASSESSED)" -f $fullReport.summary.overall_well_architected_score_percent, $fullReport.summary.passed, $fullReport.summary.warnings, $fullReport.summary.failed, $fullReport.summary.evaluated_controls, $fullReport.summary.not_assessed) -ForegroundColor Green
+if ($failedChecks.Count -gt 0) {
+    $topFails = ($failedChecks | Select-Object -First 5 | ForEach-Object { "$($_.check_id) ($($_.control_name))" }) -join '; '
+    Write-Host ("  Top Priorities  : {0}" -f $topFails) -ForegroundColor Yellow
+} else {
+    Write-Host "  Top Priorities  : Zero FAIL findings in evaluated live controls." -ForegroundColor Green
+}
+Write-Host ("  HTML Report     : {0}" -f $(if ($openedBrowser) { "Opened in browser ($htmlReportFile)" } else { $htmlReportFile })) -ForegroundColor White
+Write-Host ("  Prefilled Excel : {0}" -f $xlsxReportFile) -ForegroundColor White
+Write-Host "  Status          : Done. Terminal exiting cleanly — all reports remain saved on disk." -ForegroundColor Cyan
 $global:LASTEXITCODE = 0
+exit 0
