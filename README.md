@@ -77,9 +77,9 @@ The authenticated identity needs repository access and `read:org`. Automatic Ent
 
 #### Persistent Assessment Records Generated on Every Run:
 - **Interactive HTML Assessment Scorecard:** [`docs/assessment/well-architected-assessment.html`](https://gitpavleenbali.github.io/github-enterprise-governance-as-code/assessment/well-architected-assessment.html) *(persists locally in `docs/assessment/` and `docs/assessment/history/` even after the terminal closes)*
+- **Prefilled Excel Assessment Workbook:** [`docs/assessment/well-architected-assessment.xlsx`](docs/assessment/well-architected-assessment.xlsx) *(Summary, Controls, Collection Errors, hyperlinks, filters, and editable reviewer columns)*
 - **Downloadable Excel-Ready CSV in Repo:** [`docs/assessment/well-architected-assessment.csv`](https://gitpavleenbali.github.io/github-enterprise-governance-as-code/assessment/well-architected-assessment.csv)
 - **Markdown & JSON Assessment Reports in Repo:** [`docs/assessment/well-architected-assessment.md`](docs/assessment/well-architected-assessment.md) · [`docs/assessment/well-architected-assessment.json`](docs/assessment/well-architected-assessment.json)
-- **Native Excel Workbook (General Label):** [GitHub Governance and Well-Architected Assessment.xlsx](https://microsofteur-my.sharepoint.com/personal/pavleenbali_microsoft_com/_layouts/15/Doc.aspx?sourcedoc=%7B93479D67-536E-469C-B114-B936055250AC%7D&file=GitHub%20Governance%20and%20Well-Architected%20Assessment.xlsx&action=default&mobileredirect=true)
 
 ---
 
@@ -175,6 +175,7 @@ Binds directly to your authenticated GitHub account via Browser OAuth (`gh auth 
 **Generated Customer-Shareable Assessment Artifacts in [`docs/assessment/`](docs/assessment/):**
 - [`docs/assessment/well-architected-assessment.html`](docs/assessment/well-architected-assessment.html) — Standalone interactive HTML Scorecard (also live on GitHub Pages)
 - [`docs/assessment/well-architected-assessment.md`](docs/assessment/well-architected-assessment.md) — Executive Verdict Summary & 50-Control Matrix
+- [`docs/assessment/well-architected-assessment.xlsx`](docs/assessment/well-architected-assessment.xlsx) — Prefilled native Excel workbook with editable remediation tracking columns
 - [`docs/assessment/well-architected-assessment.csv`](docs/assessment/well-architected-assessment.csv) — UTF-8 BOM CSV spreadsheet ready to open in Microsoft Excel
 - [`docs/assessment/well-architected-assessment.json`](docs/assessment/well-architected-assessment.json) — Machine-readable JSON payload
 

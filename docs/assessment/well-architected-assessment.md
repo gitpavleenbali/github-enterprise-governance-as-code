@@ -1,8 +1,8 @@
 # GitHub Well-Architected & Microsoft Zero Trust Assessment — `gitpavleenbali/github-enterprise-governance-as-code`
 
-- **Assessed Scope:** Enterprise `not supplied` → Organization `gitpavleenbali` → Repository `gitpavleenbali/github-enterprise-governance-as-code`
+- **Assessed Scope:** Enterprise `not detected` → Organization `gitpavleenbali` → Repository `github-enterprise-governance-as-code`
 - **Owner Type:** **User**
-- **Collection Mode:** `live_github_api` at `2026-12-03T11:45:37.240421+00:00`
+- **Collection Mode:** `live_github_api` at `2026-12-03T11:55:05.994612+00:00`
 - **Verified Well-Architected Score:** **65.2%** across **23 evaluated controls** (Repository Score: **65.2%**)
 - **Score Basis:** Only PASS, WARN, and FAIL controls backed by live API or repository evidence are scored.
 - **Verdict Breakdown (50 Controls):** **12 PASS** · **6 WARN** · **5 FAIL** · **0 CONFIG_READY** · **23 NOT_ASSESSED** · **4 ORG_UPGRADE_REQUIRED**

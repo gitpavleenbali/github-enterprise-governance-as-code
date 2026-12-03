@@ -86,11 +86,17 @@ Press **Enter** or **Y** to continue. Enter **N** to stop before that stage. For
 Every time you run `.\Start-GitHubInitialAssessment.ps1`, it prints the color-coded 6-stage terminal report **AND** writes permanent files to disk so your assessment record stays available even after you close the terminal:
 
 1. **Interactive HTML Executive Scorecard:** `docs/assessment/well-architected-assessment.html`
-   - Includes Stage 1–5 progress cards, 5-Pillar Well-Architected breakdown, live Verdict/Stage/Pillar search filters, 1-click copyable CLI/IaC remediation commands, CSV/MD/JSON download buttons, and a **Print / Save as PDF** button.
+   - Includes Stage 1–5 progress cards, 5-Pillar Well-Architected breakdown, live Verdict/Stage/Pillar search filters, 1-click copyable CLI/IaC remediation commands, XLSX/CSV/MD/JSON download buttons, and a **Print / Save as PDF** button.
 2. **Permanent Markdown Assessment Report:** `docs/assessment/well-architected-assessment.md`
-3. **Excel-Ready UTF-8 BOM CSV Spreadsheet:** `docs/assessment/well-architected-assessment.csv`
-4. **Structured JSON Output:** `docs/assessment/well-architected-assessment.json`
-5. **Timestamped Audit History Copies:** `docs/assessment/history/assessment-<owner>-<repo>-<timestamp>.{html,md}`
+3. **Prefilled Native Excel Workbook:** `docs/assessment/well-architected-assessment.xlsx`
+   - Summary sheet with scope, score, verdict totals, and clickable links.
+   - Controls sheet with all evidence and editable `reviewer_notes`, `remediation_owner`, `target_date`, and `review_status` columns.
+   - Collection Errors sheet for endpoint-level evidence gaps.
+4. **Excel-Ready UTF-8 BOM CSV Spreadsheet:** `docs/assessment/well-architected-assessment.csv`
+5. **Structured JSON Output:** `docs/assessment/well-architected-assessment.json`
+6. **Timestamped Audit History Copies:** `docs/assessment/history/assessment-<owner>-<repo>-<timestamp>.{html,md}`
+
+At completion, the terminal prints each artifact's absolute local path and a clickable `file:///` link, including the prefilled Excel workbook.
 
 Each row includes an evidence source. The verified score includes only `PASS`, `WARN`, and `FAIL` controls backed by customer GitHub API or customer repository evidence. `NOT_ASSESSED` and `ORG_UPGRADE_REQUIRED` are reported separately. Local files from this assessment project are not customer evidence.
 

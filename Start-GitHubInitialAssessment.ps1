@@ -8,7 +8,7 @@
 
     WHAT THIS WIZARD DOES AUTOMATICALLY:
     1. Stage 0A — Self-Guiding Dependency & Prerequisite Bootstrapper:
-       - Checks for Git, GitHub CLI (`gh`), Python 3.11+, and local `.venv` packages (`PyYAML`, `jsonschema`, `requests`).
+       - Checks for Git, GitHub CLI (`gh`), Python 3.11+, and local `.venv` packages (`PyYAML`, `jsonschema`, `requests`, `openpyxl`).
        - If any requirement is missing, prompts for `[Y/n]` approval in the terminal and installs/builds it automatically.
     2. Stage 0B — Zero-Password GitHub Browser Sign-In & Auto-Discovery:
        - Never asks you to type a password, token, or username into the script.
@@ -24,6 +24,7 @@
          * `docs/assessment/well-architected-assessment.html` (Interactive Executive HTML Dashboard)
          * `docs/assessment/well-architected-assessment.md`   (Permanent Markdown Assessment Record)
          * `docs/assessment/well-architected-assessment.csv`  (Excel-ready UTF-8 BOM Spreadsheet)
+         * `docs/assessment/well-architected-assessment.xlsx` (Prefilled Excel Assessment Workbook)
          * `docs/assessment/well-architected-assessment.json` (Structured JSON Record)
          * `docs/assessment/history/assessment-<owner>-<repo>-<timestamp>.{html,md}` (Timestamped Audit Trail)
 #>
@@ -242,31 +243,31 @@ $sysPython = if (Test-Path $venvPython) {
     (Get-Command python3).Source
 }
 
-# Check if PyYAML, jsonschema, and requests are importable
+# Check if PyYAML, jsonschema, requests, and openpyxl are importable
 $depsReady = $false
 if (Test-Path $venvPython) {
-    & $venvPython -c "import yaml, jsonschema, requests" 2>$null
+    & $venvPython -c "import yaml, jsonschema, requests, openpyxl" 2>$null
     if ($LASTEXITCODE -eq 0) { $depsReady = $true }
 } else {
-    & $sysPython -c "import yaml, jsonschema, requests" 2>$null
+    & $sysPython -c "import yaml, jsonschema, requests, openpyxl" 2>$null
     if ($LASTEXITCODE -eq 0) { $depsReady = $true }
 }
 
 if (-not $depsReady) {
-    Write-Warning "  [MISSING] Python virtual environment (.venv) or packages (PyYAML, jsonschema, requests) need to be built."
+    Write-Warning "  [MISSING] Python virtual environment (.venv) or packages (PyYAML, jsonschema, requests, openpyxl) need to be built."
     if (Read-HostApproval -PromptMessage "Build local '.venv' and install required assessment packages now?" -DefaultYes $true) {
         if (-not (Test-Path $venvPython)) {
             Write-Host "  -> Creating virtual environment at .venv..." -ForegroundColor Cyan
             & $sysPython -m venv (Join-Path $repoRoot '.venv')
         }
-        Write-Host "  -> Installing PyYAML, jsonschema, requests & gh_governance package..." -ForegroundColor Cyan
-        & $venvPython -m pip install --quiet --upgrade pip PyYAML jsonschema requests -e $repoRoot
+        Write-Host "  -> Installing PyYAML, jsonschema, requests, openpyxl & gh_governance package..." -ForegroundColor Cyan
+        & $venvPython -m pip install --quiet --upgrade pip PyYAML jsonschema requests openpyxl -e $repoRoot
         Write-Host "  [OK] Virtual environment (.venv) and dependencies built successfully." -ForegroundColor Green
     } else {
         throw "Assessment dependencies were not installed."
     }
 } else {
-    Write-Host "  [OK] Python & packages ready: $sysPython (PyYAML, jsonschema, requests)" -ForegroundColor Green
+    Write-Host "  [OK] Python & packages ready: $sysPython (PyYAML, jsonschema, requests, openpyxl)" -ForegroundColor Green
 }
 
 $pythonExe = if (Test-Path $venvPython) { $venvPython } else { $sysPython }
@@ -700,14 +701,29 @@ Write-Host ("| FINAL SCORECARD: {0,-42} Verified WAF Score: {1,5}%      |" -f $f
 Write-Host ("| Total: {0,2} | Verified: {1,2} | PASS: {2,2} | WARN: {3,2} | FAIL: {4,2} | CONFIG_READY: {5,2} | N/A: {6,2} |" -f $fullReport.summary.total_controls, $fullReport.summary.evaluated_controls, $fullReport.summary.passed, $fullReport.summary.warnings, $fullReport.summary.failed, $fullReport.summary.configuration_ready, $fullReport.summary.not_assessed) -ForegroundColor Green
 Write-Host "==============================================================================================" -ForegroundColor Green
 
+function Write-AssessmentArtifact {
+    param(
+        [string]$Label,
+        [string]$Path
+    )
+
+    $candidatePath = if ([System.IO.Path]::IsPathRooted($Path)) {
+        $Path
+    } else {
+        Join-Path $repoRoot $Path
+    }
+    $resolvedPath = (Resolve-Path -LiteralPath $candidatePath).Path
+    $fileUri = ([System.Uri]::new($resolvedPath)).AbsoluteUri
+    Write-Host ("  - {0,-12}: {1}" -f $Label, $resolvedPath) -ForegroundColor White
+    Write-Host ("    Open link    : {0}" -f $fileUri) -ForegroundColor Blue
+}
+
 Write-Host "`nPersistent Assessment Records Saved to Disk (remain available after terminal closes):" -ForegroundColor Cyan
 $summaryObj.outputs.PSObject.Properties | ForEach-Object {
-    Write-Host ("  - {0,-12}: {1}" -f $_.Name, $_.Value) -ForegroundColor White
+    Write-AssessmentArtifact -Label $_.Name -Path ([string]$_.Value)
 }
-Write-Host ("  - history_html: {0}" -f $histHtml) -ForegroundColor White
-Write-Host ("  - history_md  : {0}" -f $histMd) -ForegroundColor White
-Write-Host "  - live_pages  : https://gitpavleenbali.github.io/github-enterprise-governance-as-code/assessment/well-architected-assessment.html" -ForegroundColor White
-Write-Host "  - excel_cloud : https://microsofteur-my.sharepoint.com/personal/pavleenbali_microsoft_com/_layouts/15/Doc.aspx?sourcedoc=%7B93479D67-536E-469C-B114-B936055250AC%7D&file=GitHub%20Governance%20and%20Well-Architected%20Assessment.xlsx&action=default&mobileredirect=true" -ForegroundColor White
+Write-AssessmentArtifact -Label 'history_html' -Path $histHtml
+Write-AssessmentArtifact -Label 'history_md' -Path $histMd
 
 $htmlReportFile = Join-Path $resolvedOutDir "well-architected-assessment.html"
 if ($OpenHtmlReport -and (-not $NoBrowser) -and (Test-Path $htmlReportFile)) {

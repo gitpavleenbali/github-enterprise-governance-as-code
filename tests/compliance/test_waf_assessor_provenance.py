@@ -4,6 +4,7 @@ import base64
 import json
 
 import pytest
+from openpyxl import load_workbook
 
 from gh_governance.api import GitHubApiError
 from gh_governance.governance import LiveWellArchitectedAssessor, WafAssessmentReport, WafCheckResult
@@ -66,6 +67,7 @@ def test_exported_reports_expose_provenance_and_stage_scores(tmp_path) -> None:
     payload = json.loads(paths["json"].read_text(encoding="utf-8"))
     html = paths["html"].read_text(encoding="utf-8")
     markdown = paths["markdown"].read_text(encoding="utf-8")
+    workbook = load_workbook(paths["xlsx"])
 
     assert payload["checks"][0]["evidence_source"] == "live_github_api"
     assert payload["summary"]["evidence_sources"] == {
@@ -76,6 +78,15 @@ def test_exported_reports_expose_provenance_and_stage_scores(tmp_path) -> None:
     assert "CONFIG_READY" in html
     assert "Stage 1" in html and "Stage 4" in html
     assert "Provenance note" in markdown
+    assert workbook.sheetnames == ["Summary", "Controls", "Collection Errors"]
+    controls = workbook["Controls"]
+    headers = [cell.value for cell in controls[1]]
+    assert controls.max_row == 3
+    assert "reviewer_notes" in headers
+    assert "remediation_owner" in headers
+    assert "target_date" in headers
+    assert "review_status" in headers
+    assert workbook["Summary"]["B20"].hyperlink is not None
 
 
 def test_live_repository_failure_does_not_fall_back_to_reference_snapshot(tmp_path) -> None:

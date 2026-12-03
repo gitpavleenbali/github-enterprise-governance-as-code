@@ -24,6 +24,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.worksheet.table import Table, TableStyleInfo
+
 from gh_governance.api import GitHubApiClient, GitHubApiError
 
 
@@ -1811,12 +1815,13 @@ class LiveWellArchitectedAssessor:
 
     @staticmethod
     def export_reports(report: WafAssessmentReport, out_dir: str | Path) -> Dict[str, Path]:
-        """Export Markdown, JSON, CSV (Excel-ready), and standalone HTML scorecard to docs/assessment/."""
+        """Export JSON, CSV, XLSX, Markdown, and standalone HTML scorecards."""
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
 
         json_path = out / "well-architected-assessment.json"
         csv_path = out / "well-architected-assessment.csv"
+        xlsx_path = out / "well-architected-assessment.xlsx"
         md_path = out / "well-architected-assessment.md"
         html_path = out / "well-architected-assessment.html"
 
@@ -1846,6 +1851,140 @@ class LiveWellArchitectedAssessor:
             writer.writeheader()
             for row in data["checks"]:
                 writer.writerow({k: row.get(k, "") for k in fields})
+
+        # Prefilled Excel workbook with editable reviewer-tracking columns.
+        workbook = Workbook()
+        summary_sheet = workbook.active
+        summary_sheet.title = "Summary"
+        controls_sheet = workbook.create_sheet("Controls")
+        errors_sheet = workbook.create_sheet("Collection Errors")
+
+        navy_fill = PatternFill("solid", fgColor="0B2545")
+        blue_fill = PatternFill("solid", fgColor="005A9E")
+        light_blue_fill = PatternFill("solid", fgColor="DDF4FF")
+        white_font = Font(color="FFFFFF", bold=True)
+        heading_font = Font(color="0B2545", bold=True)
+        hyperlink_font = Font(color="0563C1", underline="single")
+        thin_gray = Side(style="thin", color="D0D7DE")
+        cell_border = Border(left=thin_gray, right=thin_gray, top=thin_gray, bottom=thin_gray)
+        verdict_fills = {
+            "PASS": PatternFill("solid", fgColor="DAFBE1"),
+            "WARN": PatternFill("solid", fgColor="FFF8C5"),
+            "FAIL": PatternFill("solid", fgColor="FFEBE9"),
+            "NOT_ASSESSED": PatternFill("solid", fgColor="EAEef2"),
+            "ORG_UPGRADE_REQUIRED": PatternFill("solid", fgColor="FBEFFF"),
+            "CONFIG_READY": PatternFill("solid", fgColor="DDF4FF"),
+        }
+
+        summary_sheet.merge_cells("A1:D1")
+        summary_sheet["A1"] = "GitHub Well-Architected & Microsoft Zero Trust Assessment"
+        summary_sheet["A1"].fill = navy_fill
+        summary_sheet["A1"].font = Font(color="FFFFFF", bold=True, size=16)
+        summary_sheet["A1"].alignment = Alignment(horizontal="center")
+        summary_rows = [
+            ("Enterprise", data["target_enterprise"] or "Not detected"),
+            ("Organization", data["target_owner"]),
+            ("Repository", data["target_repo"] or "Skipped"),
+            ("Owner Type", data["owner_type"]),
+            ("Assessed At", data["assessed_at"]),
+            ("Collection Mode", data["mode"]),
+            ("Verified Score", f"{data['summary']['overall_well_architected_score_percent']}%"),
+            ("Evaluated Controls", data["summary"]["evaluated_controls"]),
+            ("PASS", data["summary"]["passed"]),
+            ("WARN", data["summary"]["warnings"]),
+            ("FAIL", data["summary"]["failed"]),
+            ("NOT_ASSESSED", data["summary"]["not_assessed"]),
+            ("ORG_UPGRADE_REQUIRED", data["summary"]["org_upgrade_required"]),
+            ("Collection Errors", len(data["collection_errors"])),
+        ]
+        for row_index, (label, value) in enumerate(summary_rows, start=3):
+            summary_sheet.cell(row=row_index, column=1, value=label)
+            summary_sheet.cell(row=row_index, column=2, value=value)
+            summary_sheet.cell(row=row_index, column=1).font = heading_font
+            summary_sheet.cell(row=row_index, column=1).fill = light_blue_fill
+            for column in range(1, 3):
+                summary_sheet.cell(row=row_index, column=column).border = cell_border
+
+        link_start = len(summary_rows) + 5
+        summary_sheet.cell(row=link_start, column=1, value="Generated Files")
+        summary_sheet.cell(row=link_start, column=1).fill = blue_fill
+        summary_sheet.cell(row=link_start, column=1).font = white_font
+        generated_files = [
+            ("Interactive HTML Report", html_path.name),
+            ("Markdown Report", md_path.name),
+            ("Structured JSON", json_path.name),
+            ("Excel-Ready CSV", csv_path.name),
+        ]
+        for offset, (label, filename) in enumerate(generated_files, start=1):
+            row_index = link_start + offset
+            summary_sheet.cell(row=row_index, column=1, value=label)
+            link_cell = summary_sheet.cell(row=row_index, column=2, value=filename)
+            link_cell.hyperlink = filename
+            link_cell.font = hyperlink_font
+        summary_sheet.column_dimensions["A"].width = 28
+        summary_sheet.column_dimensions["B"].width = 70
+
+        reviewer_fields = ["reviewer_notes", "remediation_owner", "target_date", "review_status"]
+        workbook_fields = fields + reviewer_fields
+        controls_sheet.append(workbook_fields)
+        for cell in controls_sheet[1]:
+            cell.fill = navy_fill
+            cell.font = white_font
+            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+            cell.border = cell_border
+
+        for check in data["checks"]:
+            controls_sheet.append([check.get(field, "") for field in fields] + ["", "", "", "Open"])
+            row_index = controls_sheet.max_row
+            verdict_cell = controls_sheet.cell(row=row_index, column=workbook_fields.index("verdict") + 1)
+            verdict_cell.fill = verdict_fills.get(str(verdict_cell.value), PatternFill())
+            doc_cell = controls_sheet.cell(
+                row=row_index, column=workbook_fields.index("doc_reference") + 1
+            )
+            if doc_cell.value:
+                doc_cell.hyperlink = str(doc_cell.value)
+                doc_cell.font = hyperlink_font
+            for cell in controls_sheet[row_index]:
+                cell.alignment = Alignment(vertical="top", wrap_text=True)
+                cell.border = cell_border
+
+        controls_sheet.freeze_panes = "A2"
+        controls_sheet.auto_filter.ref = controls_sheet.dimensions
+        controls_table = Table(displayName="AssessmentControls", ref=controls_sheet.dimensions)
+        controls_table.tableStyleInfo = TableStyleInfo(
+            name="TableStyleMedium2",
+            showFirstColumn=False,
+            showLastColumn=False,
+            showRowStripes=True,
+            showColumnStripes=False,
+        )
+        controls_sheet.add_table(controls_table)
+        for column_cells in controls_sheet.columns:
+            column_letter = column_cells[0].column_letter
+            max_length = max(len(str(cell.value or "")) for cell in column_cells)
+            controls_sheet.column_dimensions[column_letter].width = min(max(max_length + 2, 12), 55)
+        controls_sheet.row_dimensions[1].height = 42
+
+        error_headers = ["endpoint", "error"]
+        errors_sheet.append(error_headers)
+        for cell in errors_sheet[1]:
+            cell.fill = navy_fill
+            cell.font = white_font
+            cell.border = cell_border
+        if data["collection_errors"]:
+            for error in data["collection_errors"]:
+                errors_sheet.append([error.get("endpoint", ""), error.get("error", "")])
+        else:
+            errors_sheet.append(["None", "No collection errors were recorded."])
+        for row in errors_sheet.iter_rows():
+            for cell in row:
+                cell.alignment = Alignment(vertical="top", wrap_text=True)
+                cell.border = cell_border
+        errors_sheet.column_dimensions["A"].width = 55
+        errors_sheet.column_dimensions["B"].width = 100
+        errors_sheet.freeze_panes = "A2"
+
+        workbook.save(xlsx_path)
 
         # Markdown report
         s = data["summary"]
@@ -2056,6 +2195,7 @@ class LiveWellArchitectedAssessor:
   <div class="topbar">
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <a href="../index.html" class="primary">&larr; Architecture &amp; Governance Portal</a>
+      <a href="well-architected-assessment.xlsx" download>&#128202; Download Prefilled Excel</a>
       <a href="well-architected-assessment.csv" download>&#128202; Download CSV (Excel)</a>
       <a href="well-architected-assessment.md" download>&#128196; Download Markdown</a>
       <a href="well-architected-assessment.json" download>&#128190; Download JSON</a>
@@ -2248,4 +2388,10 @@ class LiveWellArchitectedAssessor:
 </html>
 """
         html_path.write_text(html_doc, encoding="utf-8")
-        return {"json": json_path, "csv": csv_path, "markdown": md_path, "html": html_path}
+        return {
+            "json": json_path,
+            "csv": csv_path,
+            "xlsx": xlsx_path,
+            "markdown": md_path,
+            "html": html_path,
+        }
