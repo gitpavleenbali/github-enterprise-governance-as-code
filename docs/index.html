@@ -132,7 +132,7 @@
     </div>
     <div class="top-actions">
       <a class="btn btn-primary" href="assessment/well-architected-assessment.html" target="_blank">Live WAF Assessment Scorecard</a>
-      <a class="btn btn-outline" href="assessment/well-architected-assessment.csv" download>Download Assessment (CSV/Excel)</a>
+      <a class="btn btn-outline" href="assessment/well-architected-assessment.xlsx" download>Download Prefilled Excel (.xlsx)</a>
       <a class="btn btn-outline" href="brief/GitHub-Enterprise-Governance-Architecture-Brief.pdf" target="_blank">Executive Brief (PDF)</a>
       <button class="btn btn-outline" onclick="window.print()">Print / Save PDF</button>
     </div>
@@ -1206,14 +1206,15 @@
     <div class="card">
       <h2>End-to-End Self-Guiding Initial Assessment Wizard (<code>.\Start-GitHubInitialAssessment.ps1</code>)</h2>
       <p style="font-size:13.5px;color:#334155;margin-top:0">
-        Customers can clone this repository and run a single self-guiding command. The wizard automatically checks for dependencies (`git`, `gh`, `python`, `.venv` packages), prompts `[Y/n]` to install/build any missing requirement, opens the official <strong>GitHub Browser Sign-In Window</strong> (so nobody ever types a password or token in the script), auto-discovers their GitHub account/orgs/repos, prints the 6-stage terminal table, and saves permanent HTML/Markdown/CSV/JSON records to <code>docs/assessment/</code>.
+        Clone this repository and run a single self-guiding command. The wizard verifies local dependencies (<code>git</code>, <code>gh</code>, Python, <code>.venv</code> packages), reuses your existing GitHub CLI session (or opens browser OAuth if not signed in), lets you pick your <strong>Enterprise</strong>, <strong>Organization</strong>, and optional <strong>Repository</strong>, audits live settings stage-by-stage via GitHub REST API (<code>2026-03-10</code>), opens the interactive HTML scorecard, and saves a prefilled Excel workbook (<code>.xlsx</code>), Markdown, CSV, and JSON to <code>docs/assessment/</code>.
       </p>
-      <div class="code-box"><button class="copy-btn" onclick="copyText(this.nextElementSibling.textContent, this)">Copy</button><code># 1. Open PowerShell 7 in the repository root and run the Self-Guiding Assessment Wizard:
-cd "C:\CodeSpace\MS Customers\Uniper\GitHub Admin Workshop\GH Admin Code"
+      <div class="code-box"><button class="copy-btn" onclick="copyText(this.nextElementSibling.textContent, this)">Copy</button><code># 1. Clone the repository and launch the Live GitHub Settings Audit Wizard:
+git clone https://github.com/gitpavleenbali/github-enterprise-governance-as-code.git
+cd github-enterprise-governance-as-code
 .\Start-GitHubInitialAssessment.ps1
 
-# 2. Force the GitHub Browser Sign-In Window (OAuth web flow — zero password/token typing):
-.\Start-GitHubInitialAssessment.ps1 -InteractiveLogin -OpenHtmlReport</code></div>
+# 2. Or target an Enterprise & Organization directly (skipping repository settings):
+.\Start-GitHubInitialAssessment.ps1 -Enterprise "&lt;your-enterprise&gt;" -Owner "&lt;your-org&gt;" -SkipRepositoryAssessment -OpenHtmlReport</code></div>
     </div>
   </section>
 
