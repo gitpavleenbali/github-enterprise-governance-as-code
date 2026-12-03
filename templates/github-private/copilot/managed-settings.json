@@ -1,0 +1,73 @@
+{
+  "permissions": {
+    "disableBypassPermissionsMode": true,
+    "disableAssistedPermissionsMode": false,
+    "defaultMode": "ask",
+    "deny": [
+      "shell(rm -rf *)",
+      "shell(curl * | bash)",
+      "shell(wget * | sh)",
+      "shell(az ad *)",
+      "write(.github/workflows/*)",
+      "write(.github/CODEOWNERS)",
+      "write(infrastructure/terraform/iam/*)"
+    ],
+    "ask": [
+      "shell(terraform apply*)",
+      "shell(kubectl apply*)",
+      "shell(helm upgrade*)",
+      "shell(gh api -X POST*)",
+      "shell(gh api -X PATCH*)",
+      "shell(gh api -X PUT*)",
+      "shell(gh api -X DELETE*)"
+    ],
+    "allow": [
+      "shell(git status)",
+      "shell(git diff*)",
+      "shell(terraform fmt*)",
+      "shell(terraform validate*)",
+      "shell(pytest*)"
+    ]
+  },
+  "features": {
+    "computerUse": false,
+    "browserUse": false
+  },
+  "model": "claude-sonnet-4",
+  "communication": {
+    "support": {
+      "url": "https://internal.docs.example.com/github-copilot/governance"
+    }
+  },
+  "forceRemoteSettingsRefresh": true,
+  "allowedMcpServers": [
+    {
+      "name": "github-enterprise-readonly",
+      "url": "https://api.githubcopilot.com/mcp/"
+    },
+    {
+      "name": "microsoft-learn-docs",
+      "url": "https://learn.microsoft.com/api/mcp"
+    },
+    {
+      "name": "azure-monitor-readonly",
+      "url": "https://mcp-azmon.enterprise.internal/mcp"
+    }
+  ],
+  "deniedMcpServers": [
+    {
+      "name": "unvetted-filesystem-shell-*"
+    },
+    {
+      "name": "public-paste-exfil-*"
+    }
+  ],
+  "telemetry": {
+    "enabled": true,
+    "exporter": "otlp",
+    "endpoint": "https://otel-collector.enterprise.internal:4318"
+  },
+  "sandbox": {
+    "enabled": true
+  }
+}

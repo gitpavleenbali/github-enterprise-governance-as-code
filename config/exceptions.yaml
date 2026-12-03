@@ -1,0 +1,36 @@
+# Time-Bound Governance Exceptions & Waivers Registry
+# Every exception MUST include owner, justification, ticket reference, compensating controls, and expiry date.
+# Expired waivers automatically trigger a High-severity compliance finding.
+schema_version: "1.0"
+
+exceptions:
+  - id: "EXC-2026-001"
+    control_id: "SEC-004"
+    scope: "repository"
+    resource: "enterprise-sandbox/ai-governance-sandbox"
+    owner: "platform-governance"
+    approver: "security-engineering"
+    ticket: "CHG-2026-4410"
+    justification: "Experimental Tier 3 sandbox repository without production credentials; signed commits relaxed during prototype sprint."
+    compensating_controls:
+      - "Secret scanning push protection remains active"
+      - "Zero access to staging/production Azure OIDC identities"
+    approved_on: "2026-11-15"
+    expires_on: "2027-02-15"
+    status: "active"
+
+  - id: "EXC-2026-002"
+    control_id: "IAM-003"
+    scope: "enterprise"
+    resource: "enterprise-platform/audit-log-collector"
+    owner: "security-engineering"
+    approver: "identity-engineering"
+    ticket: "CHG-2026-4498"
+    justification: "GitHub Enterprise Audit Log REST API currently documents classic PAT requirement for non-UI polling fallback."
+    compensating_controls:
+      - "Token scoped exclusively to read:audit_log"
+      - "Stored in Azure Key Vault with 30-day automated rotation"
+      - "Primary audit path uses Azure Event Hubs streaming"
+    approved_on: "2026-11-20"
+    expires_on: "2027-03-01"
+    status: "active"

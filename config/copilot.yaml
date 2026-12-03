@@ -1,0 +1,72 @@
+# GitHub Copilot Enterprise Policy Baseline
+# Hierarchy: Enterprise AI Controls > Organization Settings > Repository Settings (Enterprise wins on conflict)
+schema_version: "1.0"
+
+feature_flags:
+  # Preview GitHub REST endpoints are isolated behind explicit opt-in feature flags
+  enable_enterprise_feature_policies_preview_api: true
+  enable_copilot_billing_seats_preview_api: true
+  enable_coding_agent_org_permissions_preview_api: true
+
+enterprise_copilot:
+  plan_type: "enterprise"
+  governance_stance: "guarded"  # open | guarded | locked-down
+  seat_management:
+    policy: "selected_organizations"  # disabled | all_organizations | selected_organizations
+    selected_organizations:
+      - "enterprise-core"
+      - "enterprise-sandbox"
+    assign_via_idp_groups: true
+    inactive_seat_reclamation_days: 30
+    require_activation_training_before_seat: true
+
+  # Mapped to GET/PATCH /enterprises/{enterprise}/copilot/feature-policies (Public Preview)
+  feature_policies:
+    default_availability: "disabled"  # enabled | disabled | delegate_to_organizations (fail-closed for new AI features)
+
+  # Client & feature posture (Enterprise UI AI Controls -> Copilot; audited via discovery)
+  clients:
+    ide_completions: "enabled"
+    ide_chat: "enabled"
+    github_com_chat: "enabled"
+    copilot_cli: "enabled"
+    copilot_app: "enabled"
+    copilot_mobile: "disabled"
+    copilot_code_review: "enabled"
+    copilot_spaces: "enabled"
+    copilot_extensions_third_party: "disabled"
+
+  privacy_and_content:
+    suggestions_matching_public_code: "block"   # block | allow
+    allow_training_on_enterprise_data: false     # Guaranteed disabled on Copilot Business/Enterprise
+    ide_telemetry_required_for_metrics: true
+    copilot_usage_metrics_policy: "enabled_everywhere"
+    network_sku_segregation_proxy_enforced: true
+    content_exclusions:
+      - scope: "organization"
+        organization: "enterprise-core"
+        patterns:
+          - "**/.env*"
+          - "**/secrets/**"
+          - "**/*.pem"
+          - "**/*.key"
+          - "config/production/credentials.*"
+          - "infrastructure/terraform/iam/break-glass/**"
+
+  rollout_rings:
+    - ring: 1
+      name: "Champions Pilot"
+      target_stance: "guarded"
+      idp_group: "SG-Copilot-Ring1-Champions"
+    - ring: 2
+      name: "Early Adopters"
+      target_stance: "guarded"
+      idp_group: "SG-Copilot-Ring2-EarlyAdopters"
+    - ring: 3
+      name: "Broad Engineering"
+      target_stance: "guarded"
+      idp_group: "SG-Copilot-Ring3-Engineering"
+    - ring: 4
+      name: "Regulated / Critical Workloads"
+      target_stance: "locked-down"
+      idp_group: "SG-Copilot-Ring4-Regulated"

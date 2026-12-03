@@ -1,0 +1,97 @@
+# Organization Governance Baseline
+# Recommendation: Minimize the number of organizations (prefer one primary org unless hard isolation is required).
+schema_version: "1.0"
+
+organization_defaults:
+  default_repository_permission: "none"   # Least privilege: access granted via Entra-synced teams
+  members_can_create_repositories: false
+  members_can_create_public_repositories: false
+  members_can_create_private_repositories: false
+  members_can_create_internal_repositories: true
+  members_can_fork_private_repositories: false
+  members_can_create_pages: true
+  members_can_create_public_pages: false
+  members_can_create_private_pages: true
+  web_commit_signoff_required: true
+  has_organization_projects: true
+  has_repository_projects: true
+  two_factor_requirement_enabled: true
+  outside_collaborators_allowed: false
+  custom_properties:
+    - property_name: "repository_tier"
+      value_type: "single_select"
+      required: true
+      default_value: "tier-2-standard"
+      allowed_values:
+        - "tier-1-critical"
+        - "tier-2-standard"
+        - "tier-3-sandbox"
+        - "tier-4-archived"
+    - property_name: "data_classification"
+      value_type: "single_select"
+      required: true
+      default_value: "internal"
+      allowed_values: ["public", "internal", "confidential", "restricted"]
+    - property_name: "cost_center"
+      value_type: "string"
+      required: true
+      default_value: "cc-platform-core"
+    - property_name: "ai_agent_eligible"
+      value_type: "single_select"
+      required: true
+      default_value: "false"
+      allowed_values: ["true", "false"]
+
+organizations:
+  - slug: "enterprise-core"
+    display_name: "Enterprise Core Platform"
+    governance_stance: "guarded"
+    billing_email: "github-billing@example.com"
+    security_manager_teams:
+      - "security-engineering"
+    owner_count_min: 2
+    owner_count_max: 4
+    teams:
+      - slug: "platform-governance"
+        name: "Platform Governance"
+        description: "GitHub Enterprise and organization governance engineers"
+        privacy: "closed"
+        idp_group_name: "SG-GH-Platform-Governance"
+      - slug: "security-engineering"
+        name: "Security Engineering"
+        description: "Application security, GHAS, and AI guardrail reviewers"
+        privacy: "closed"
+        idp_group_name: "SG-GH-Security-Engineering"
+      - slug: "identity-engineering"
+        name: "Identity Engineering"
+        description: "Microsoft Entra ID, OIDC federation, and IAM/RBAC owners"
+        privacy: "closed"
+        idp_group_name: "SG-GH-Identity-Engineering"
+      - slug: "platform-automation"
+        name: "Platform Automation"
+        description: "GitHub Actions, reusable workflows, and ARC on AKS owners"
+        privacy: "closed"
+        idp_group_name: "SG-GH-Platform-Automation"
+      - slug: "app-engineering"
+        name: "Application Engineering"
+        description: "Product development squads"
+        privacy: "closed"
+        idp_group_name: "SG-GH-App-Engineering"
+
+  - slug: "enterprise-sandbox"
+    display_name: "Enterprise Innovation Sandbox"
+    governance_stance: "open"
+    billing_email: "github-billing@example.com"
+    overrides:
+      members_can_create_internal_repositories: true
+      members_can_create_private_repositories: true
+    security_manager_teams:
+      - "security-engineering"
+    owner_count_min: 2
+    owner_count_max: 3
+    teams:
+      - slug: "sandbox-builders"
+        name: "Sandbox Builders"
+        description: "Engineers running time-bound experiments without production access"
+        privacy: "closed"
+        idp_group_name: "SG-GH-Sandbox-Builders"

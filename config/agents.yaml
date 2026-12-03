@@ -1,0 +1,75 @@
+# AI Agent Governance Policy (Copilot Cloud Agent, Custom Agents, Agentic Workflows, Partner Agents)
+# Core Principle: An agent may propose -> automation validates -> a named human approves & merges -> production requires separate authorization.
+schema_version: "1.0"
+
+cloud_agent:
+  # Mapped to PUT /enterprises/{enterprise}/copilot/policies/coding_agent
+  enterprise_policy_state: "enabled_for_selected_orgs"  # enabled_for_all_orgs | disabled_for_all_orgs | enabled_for_selected_orgs | configured_by_org_admins
+  enabled_organizations:
+    - "enterprise-core"
+    - "enterprise-sandbox"
+
+  # Mapped to PUT /orgs/{org}/copilot/coding-agent/permissions (Public Preview - guarded by feature flag)
+  organization_repository_policies:
+    - organization: "enterprise-core"
+      enabled_repositories: "selected"  # all | selected | none
+      selected_repositories:
+        - "platform-payments-service"
+        - "platform-shared-libraries"
+    - organization: "enterprise-sandbox"
+      enabled_repositories: "all"
+
+  # Five Mandatory Safety Gates for every Agent-Generated PR
+  safety_gates:
+    isolated_branch_prefix: "copilot/"
+    draft_pr_required: true
+    prevent_agent_self_approval_or_merge: true
+    require_human_workflow_approval_before_ci: true
+    require_codeowner_review_for_privileged_paths: true
+    prohibited_agent_paths:
+      - ".github/workflows/**"
+      - ".github/CODEOWNERS"
+      - "infrastructure/terraform/iam/**"
+      - "config/production/**"
+    prohibit_production_secrets_in_agent_environment: true
+    agent_firewall_enabled: true
+    agent_firewall_allowlist:
+      - "api.github.com"
+      - "registry.npmjs.org"
+      - "pypi.org"
+      - "registry.terraform.io"
+
+custom_agents:
+  # Mapped to GET/PUT /enterprises/{enterprise}/copilot/custom-agents/source
+  source_organization: "enterprise-core"
+  source_repository: ".github-private"
+  auto_create_protection_ruleset: true
+  supported_agent_paths:
+    - "agents/*.md"
+    - ".github/agents/*.md"
+  enterprise_agents:
+    - name: "security-reviewer"
+      file_path: "agents/security-reviewer.md"
+      mode: "read_only_review"
+    - name: "code-reviewer"
+      file_path: "agents/code-reviewer.md"
+      mode: "read_only_review"
+    - name: "platform-engineer"
+      file_path: "agents/platform-engineer.md"
+      mode: "propose_pr_only"
+    - name: "architecture-reviewer"
+      file_path: "agents/architecture-reviewer.md"
+      mode: "read_only_review"
+
+partner_and_third_party_agents:
+  policy: "disabled"  # Requires explicit security review per partner agent
+  approved_partner_agents: []
+
+agentic_workflows:
+  enabled: true
+  allowed_use_cases:
+    - "ci-failure-triage-and-remediation-pr"
+    - "dependabot-and-codeql-autofix-pr"
+    - "documentation-sync-pr"
+  require_human_merge_approval: true
+  agent_merge_policy: "disabled_on_tier1"  # Allow only on Tier 2/3 with branch rulesets active

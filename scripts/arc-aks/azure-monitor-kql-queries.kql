@@ -1,0 +1,49 @@
+// ============================================================================
+// Azure Monitor / Log Analytics & Microsoft Sentinel KQL Queries
+// GitHub Enterprise Audit Log Stream + Copilot Governance + ARC on AKS Runners
+// ============================================================================
+
+// 1. High-Risk Governance Changes (Ruleset edits, Bypass actors, Org Owner changes)
+GitHubAudit_CL
+| where TimeGenerated > ago(7d)
+| where action_s in (
+    "repository_ruleset.destroy",
+    "repository_ruleset.update",
+    "org.add_member",
+    "org.update_member",
+    "business.add_admin",
+    "secret_scanning_push_protection.bypass",
+    "protected_branch.policy_override"
+  )
+| project TimeGenerated, actor_s, action_s, org_s, repo_s, explanation_s, actor_ip_s
+| sort by TimeGenerated desc
+
+// 2. Copilot Policy, Model Allowlist & AI Controls Configuration Changes
+GitHubAudit_CL
+| where TimeGenerated > ago(30d)
+| where action_s startswith "copilot." or action_s contains "ai_controls" or action_s contains "coding_agent"
+| summarize Events = count(), Actors = make_set(actor_s) by action_s, org_s, bin(TimeGenerated, 1d)
+| sort by TimeGenerated desc
+
+// 3. ARC on AKS Runner Pod Failures, OOMKills & Startup Latency
+KubePodInventory
+| where TimeGenerated > ago(24h)
+| where Namespace in ("arc-systems", "arc-runners-ci", "arc-runners-prod")
+| where PodStatus in ("Failed", "Pending", "Unknown") or ContainerStatusReason == "OOMKilled"
+| summarize FailedCount = count() by Namespace, PodStatus, ContainerStatusReason, bin(TimeGenerated, 1h)
+| sort by TimeGenerated desc
+
+// 4. ARC Runner Scale-Up Queue Pressure (Managed Prometheus / InsightsMetrics)
+InsightsMetrics
+| where TimeGenerated > ago(24h)
+| where Namespace == "prometheus"
+| where Name in ("gha_assigned_jobs", "gha_running_jobs", "gha_registered_runners", "gha_desired_runners")
+| summarize AvgValue = avg(Val), MaxValue = max(Val) by Name, bin(TimeGenerated, 5m)
+| render timechart
+
+// 5. Correlating Copilot Cloud Agent PRs with Human Review & Environment Deployment
+GitHubAudit_CL
+| where TimeGenerated > ago(14d)
+| where actor_s contains "copilot" or action_s in ("environment.create_deployment_branch_policy", "workflows.approve_workflow_run", "pull_request.merge")
+| project TimeGenerated, actor_s, action_s, org_s, repo_s
+| sort by TimeGenerated desc

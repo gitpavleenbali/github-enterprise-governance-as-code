@@ -1,0 +1,41 @@
+# Python & virtual environments
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Terraform state & local caches (NEVER commit state or secrets)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraform.lock.hcl
+
+# Secrets & credentials
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*secret*.json
+!templates/**
+
+# Generated local output reports & scratch artifacts
+out/
+reports/
+*.tmp
+.DS_Store
+Thumbs.db

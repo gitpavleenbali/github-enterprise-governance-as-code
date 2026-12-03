@@ -1,0 +1,6 @@
+# Tier 1 Repository Baseline Templates — CODEOWNERS
+*                               @enterprise-core/app-engineering
+/.github/CODEOWNERS             @enterprise-core/platform-governance @enterprise-core/security-engineering
+/.github/workflows/             @enterprise-core/platform-automation @enterprise-core/security-engineering
+/infrastructure/terraform/iam/  @enterprise-core/identity-engineering @enterprise-core/security-engineering
+/config/production/             @enterprise-core/platform-governance @enterprise-core/security-engineering

@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "github-enterprise-governance"
+version = "1.0.0"
+description = "Production-grade GitHub Enterprise & Copilot Enterprise Governance-as-Code Platform (Terraform + REST/GraphQL API + Compliance & Reporting)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+  { name = "GitHub Enterprise Platform Engineering" }
+]
+dependencies = [
+  "PyYAML>=6.0.1",
+  "jsonschema>=4.22.0",
+  "requests>=2.32.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.2.0",
+  "pytest-cov>=5.0.0",
+  "ruff>=0.5.0",
+]
+
+[project.scripts]
+governance = "gh_governance.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-v --tb=short"
+markers = [
+  "integration: live tests against a dedicated non-production GitHub organization",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

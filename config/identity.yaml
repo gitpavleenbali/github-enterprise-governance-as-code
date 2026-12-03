@@ -1,0 +1,75 @@
+# Identity, Access, and Non-Human Credential Governance
+schema_version: "1.0"
+
+identity_provider:
+  provider: "Microsoft Entra ID"
+  authentication_protocol: "SAML 2.0 / OIDC (EMU)"
+  provisioning_protocol: "SCIM 2.0"
+  team_sync_enabled: true
+  conditional_access_enforced: true
+  mfa_enforced_at_idp: true
+  two_factor_required_in_github: true
+  joiner_mover_leaver_automated: true
+
+access_policies:
+  outside_collaborators:
+    allowed: false
+    exception_requires_approval: true
+    max_duration_days: 90
+  guest_collaborators:
+    allowed: false
+  break_glass:
+    dedicated_accounts: 2
+    pim_or_vault_protected: true
+    alert_on_login: true
+    mandatory_post_incident_review: true
+
+credential_hierarchy:
+  # Ordered from most preferred to restricted fallback
+  priority:
+    - type: "github_token"
+      scope: "Same-repository GitHub Actions workflows"
+      default_permission: "read"
+      status: "preferred"
+    - type: "oidc_workload_identity"
+      scope: "GitHub Actions to Azure / Cloud federation"
+      max_token_lifetime_minutes: 15
+      status: "preferred"
+    - type: "github_app_installation_token"
+      scope: "Cross-repository automation, ARC controllers, governance platform"
+      max_token_lifetime_minutes: 60
+      status: "preferred"
+    - type: "fine_grained_pat"
+      scope: "Documented user-scoped exception only"
+      approval_required: true
+      max_lifetime_days: 90
+      status: "restricted_exception"
+    - type: "classic_pat"
+      scope: "Legacy enterprise APIs that do not yet accept fine-grained or App tokens (e.g., Audit Log API)"
+      approval_required: true
+      max_lifetime_days: 30
+      restrict_organization_access: true
+      status: "legacy_restricted"
+
+fine_grained_pat_policy:
+  require_admin_approval: true
+  max_expiration_days: 90
+  restrict_classic_pats: true
+
+github_apps:
+  installation_policy: "admin_approval_required"
+  approved_apps:
+    - name: "enterprise-governance-bot"
+      purpose: "Terraform and API governance reconciliation"
+      scope: "selected_repositories"
+      permissions:
+        administration: "write"
+        organization_administration: "write"
+        members: "read"
+        metadata: "read"
+    - name: "arc-aks-runner-controller"
+      purpose: "Actions Runner Controller on AKS ephemeral runner JIT registration"
+      scope: "organization_runners"
+      permissions:
+        organization_self_hosted_runners: "write"
+        metadata: "read"

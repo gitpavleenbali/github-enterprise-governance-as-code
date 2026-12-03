@@ -1,0 +1,5 @@
+# Protect every enterprise AI governance file with dual team ownership
+*                               @enterprise-core/platform-governance @enterprise-core/security-engineering
+/copilot/managed-settings.json  @enterprise-core/security-engineering @enterprise-core/platform-governance
+/agents/                        @enterprise-core/platform-governance @enterprise-core/security-engineering
+/.github/CODEOWNERS             @enterprise-core/platform-governance @enterprise-core/security-engineering

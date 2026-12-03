@@ -1,0 +1,67 @@
+# GitHub Actions Supply-Chain Security & OIDC Federation Policy
+schema_version: "1.0"
+
+workflow_defaults:
+  default_token_permissions: "read"
+  can_approve_pull_request_reviews: false
+  sha_pinning_required: true
+  require_approval_for_fork_prs: "all_external_contributors"
+  block_pull_request_target_untrusted_checkout: true
+  retention_days_artifacts: 30
+  retention_days_logs: 90
+
+allowed_actions:
+  policy: "selected"  # all | local_only | selected
+  github_owned_allowed: true
+  verified_allowed: false
+  patterns_allowed:
+    - "actions/checkout@*"
+    - "actions/setup-python@*"
+    - "actions/setup-node@*"
+    - "actions/upload-artifact@*"
+    - "actions/download-artifact@*"
+    - "actions/cache@*"
+    - "actions/attest-build-provenance@*"
+    - "azure/login@*"
+    - "azure/aks-set-context@*"
+    - "hashicorp/setup-terraform@*"
+    - "github/codeql-action/*@*"
+
+oidc_federation:
+  enabled: true
+  cloud_provider: "Azure"
+  disallow_long_lived_cloud_secrets: true
+  subject_claim_customization:
+    include_claim_keys:
+      - "repo"
+      - "context"
+      - "environment"
+      - "ref"
+  environment_bindings:
+    staging:
+      subject_pattern: "repo:{org}/{repo}:environment:staging"
+      managed_identity_role: "Contributor (staging RG scope)"
+    production:
+      subject_pattern: "repo:{org}/{repo}:environment:production"
+      managed_identity_role: "Least-privilege deployment role (prod RG scope)"
+      require_environment_approval: true
+      prevent_self_review: true
+
+runner_groups:
+  - name: "enterprise-arc-prod-runners"
+    visibility: "selected"
+    allows_public_repositories: false
+    restricted_to_workflows: true
+    selected_workflows:
+      - "enterprise-core/.github-workflows/.github/workflows/reusable-azure-deploy.yml@refs/heads/main"
+  - name: "enterprise-arc-ci-runners"
+    visibility: "all"
+    allows_public_repositories: false
+    restricted_to_workflows: false
+
+dependabot_for_actions:
+  enabled: true
+  schedule: "weekly"
+  groups:
+    github_actions:
+      patterns: ["*"]

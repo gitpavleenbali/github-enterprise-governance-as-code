@@ -1,0 +1,8 @@
+# Governance-as-Code Repository Ownership
+*                           @enterprise-core/platform-governance
+/.github/CODEOWNERS         @enterprise-core/platform-governance @enterprise-core/security-engineering
+/.github/workflows/         @enterprise-core/platform-automation @enterprise-core/security-engineering
+/config/                    @enterprise-core/platform-governance @enterprise-core/security-engineering
+/config/exceptions.yaml     @enterprise-core/security-engineering
+/terraform/                 @enterprise-core/platform-governance @enterprise-core/platform-automation
+/templates/github-private/  @enterprise-core/platform-governance @enterprise-core/security-engineering

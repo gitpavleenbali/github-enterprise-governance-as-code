@@ -1,0 +1,42 @@
+# Helm Values for GitHub Actions Runner Controller (ARC) — gha-runner-scale-set-controller
+# Chart: oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller
+# Deploy into dedicated namespace: arc-systems
+
+replicaCount: 2
+
+flags:
+  logLevel: "info"
+  logFormat: "json"
+  # Enable Prometheus metrics for Azure Monitor Managed Prometheus scraping
+  updateStrategy: "immediate"
+
+metrics:
+  controllerManagerAddr: ":8080"
+  listenerAddr: ":8080"
+  listenerEndpoint: "/metrics"
+
+serviceAccount:
+  create: true
+  name: "arc-controller-sa"
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: "250m"
+    memory: "256Mi"
+  limits:
+    cpu: "1000m"
+    memory: "512Mi"
+
+nodeSelector:
+  kubernetes.io/os: linux

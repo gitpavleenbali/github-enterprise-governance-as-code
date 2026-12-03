@@ -1,0 +1,48 @@
+name: Copilot AI Controls Policy Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [dev, test, prod]
+        default: prod
+      action:
+        type: choice
+        options: [plan, apply]
+        default: plan
+      use_mock:
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  ai-policy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - run: pip install -e .
+
+      - name: Validate AI policies & managed-settings.json
+        run: governance validate
+
+      - name: Execute Copilot AI Controls Plan/Apply
+        env:
+          GITHUB_APP_USER_TOKEN: ${{ secrets.AI_CONTROLS_APP_USER_TOKEN }}
+        run: |
+          if [ "${{ inputs.use_mock }}" = "true" ] || [ -z "$GITHUB_APP_USER_TOKEN" ]; then
+            governance copilot ${{ inputs.action }} --environment ${{ inputs.environment }} --mock
+          else
+            governance copilot ${{ inputs.action }} --environment ${{ inputs.environment }} --confirm-prod
+          fi

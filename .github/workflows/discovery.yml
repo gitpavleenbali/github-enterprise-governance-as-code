@@ -1,0 +1,47 @@
+name: Enterprise Discovery (Read-Only)
+
+on:
+  schedule:
+    - cron: "0 4 * * 1" # Weekly Monday 04:00 UTC
+  workflow_dispatch:
+    inputs:
+      use_mock:
+        description: "Run against offline reference snapshot (true for demo/dry-run)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install governance CLI
+        run: pip install -e .
+
+      - name: Run read-only discovery & baseline assessment
+        env:
+          GITHUB_APP_INSTALLATION_TOKEN: ${{ secrets.GOVERNANCE_APP_INSTALLATION_TOKEN }}
+        run: |
+          MOCK_FLAG=""
+          if [ "${{ inputs.use_mock }}" = "true" ] || [ -z "$GITHUB_APP_INSTALLATION_TOKEN" ]; then
+            MOCK_FLAG="--mock"
+          fi
+          governance discover $MOCK_FLAG --out-dir out/discovery
+          governance assess --inventory out/discovery/discovery-inventory.json > out/discovery/assessment.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: enterprise-discovery-inventory
+          path: out/discovery/
+          retention-days: 30

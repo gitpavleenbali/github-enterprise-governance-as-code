@@ -1,0 +1,76 @@
+# GitHub Actions Runner Controller (ARC) on Azure Kubernetes Service (AKS) Governance Policy
+schema_version: "1.0"
+
+azure_landing_zone:
+  region: "westeurope"
+  resource_group_name: "rg-gh-arc-runners-prod-weu"
+  aks_cluster_name: "aks-gh-arc-prod-weu"
+  kubernetes_version: "1.31"
+  private_cluster_enabled: true
+  azure_cni_overlay: true
+  network_policy: "cilium"
+  egress_type: "userDefinedRouting"  # Routed through Hub Azure Firewall with FQDN allowlist
+  key_vault_name: "kv-gh-arc-prod-weu"
+  container_registry_name: "acrgharcprodweu"
+  log_analytics_workspace_name: "law-gh-enterprise-observability-prod"
+
+arc_controller:
+  namespace: "arc-systems"
+  helm_chart: "oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller"
+  chart_version: "0.10.1"
+  watch_single_namespace: false
+  auth_method: "github_app"  # Preferred over PAT; private key stored in Azure Key Vault via CSI Secrets Store driver
+  metrics_prometheus_enabled: true
+
+runner_scale_sets:
+  - name: "arc-aks-ci-standard"
+    namespace: "arc-runners-ci"
+    github_runner_group: "enterprise-arc-ci-runners"
+    container_mode: "kubernetes"  # Ephemeral pod-per-job isolation; no privileged DinD on shared host
+    min_runners: 0                # Scale-to-zero for cost optimization
+    max_runners: 30
+    node_pool_taint: "workload=github-ci:NoSchedule"
+    pod_resources:
+      cpu_request: "1000m"
+      cpu_limit: "2000m"
+      memory_request: "2Gi"
+      memory_limit: "4Gi"
+    network_isolation:
+      block_azure_imds: true
+      egress_allowlist_fqdns:
+        - "github.com"
+        - "api.github.com"
+        - "*.actions.githubusercontent.com"
+        - "objects.githubusercontent.com"
+        - "mcr.microsoft.com"
+        - "acrgharcprodweu.azurecr.io"
+
+  - name: "arc-aks-prod-deploy"
+    namespace: "arc-runners-prod"
+    github_runner_group: "enterprise-arc-prod-runners"
+    container_mode: "kubernetes"
+    min_runners: 1                # Warm runner for fast production rollback
+    max_runners: 10
+    node_pool_taint: "workload=github-prod:NoSchedule"
+    dedicated_node_pool: true
+    restricted_to_protected_workflows: true
+    pod_resources:
+      cpu_request: "2000m"
+      cpu_limit: "4000m"
+      memory_request: "4Gi"
+      memory_limit: "8Gi"
+    network_isolation:
+      block_azure_imds: true
+      use_workload_identity_oidc: true
+
+observability:
+  azure_monitor_container_insights: true
+  azure_monitor_managed_prometheus: true
+  azure_managed_grafana: true
+  key_metrics:
+    - "gha_assigned_jobs"
+    - "gha_running_jobs"
+    - "gha_registered_runners"
+    - "gha_desired_runners"
+    - "gha_job_startup_duration_seconds"
+    - "kube_pod_status_phase"

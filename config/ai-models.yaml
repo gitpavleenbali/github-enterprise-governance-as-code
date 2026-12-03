@@ -1,0 +1,54 @@
+# GitHub Copilot Model Governance Policy
+# IMPORTANT: Never hardcode models blindly. The automation layer queries:
+#   GET /enterprises/{enterprise}/copilot/model-policies
+#   GET /enterprises/{enterprise}/copilot/apps/model-policies
+#   GET /enterprises/{enterprise}/copilot/fusion/model-policies
+#   GET /orgs/{org}/copilot/model-policies
+# and validates every configured model_name against live available identifiers before applying PATCH.
+schema_version: "1.0"
+
+enterprise_model_policy:
+  # Default policy for newly released eligible models
+  default_availability: "disabled"  # enabled | disabled | delegate_to_organizations
+  discover_live_models_before_apply: true
+  reject_unknown_models: true
+  flag_preview_models_in_reports: true
+
+  # Explicit enterprise-level model decisions (verified dynamically against live API catalog)
+  approved_models:
+    - model_name: "gpt-4.1"
+      policy_state: "enabled"
+      rationale: "General-purpose baseline model with enterprise zero-data-retention"
+    - model_name: "gpt-5.3-codex"
+      policy_state: "enabled"
+      rationale: "Code-focused engineering model approved for IDE and CLI"
+    - model_name: "claude-sonnet-4"
+      policy_state: "enabled"
+      rationale: "Approved frontier reasoning model for architecture and code review"
+  delegated_models:
+    - model_name: "claude-opus-4"
+      policy_state: "delegate_to_organizations"
+      rationale: "High AI-credit multiplier; delegated so only selected orgs/teams opt in"
+  prohibited_models:
+    - model_name: "legacy-preview-unvetted"
+      policy_state: "disabled"
+      rationale: "Prohibited until security and data-residency review completes"
+
+agent_apps_model_policy:
+  # Mapped to GET/PATCH /enterprises/{enterprise}/copilot/apps/model-policies
+  enabled_models:
+    - "gpt-5.3-codex"
+    - "claude-sonnet-4"
+  optional_models: []
+
+copilot_fusion_model_policy:
+  # Mapped to GET/PATCH /enterprises/{enterprise}/copilot/fusion/model-policies
+  # Fusion only restricts models explicitly disabled; it cannot grant models denied by enterprise policy.
+  disabled_models: []
+
+organization_overrides:
+  - organization: "enterprise-sandbox"
+    default_availability: "disabled"
+    models:
+      - model_name: "claude-opus-4"
+        policy_state: "enabled"

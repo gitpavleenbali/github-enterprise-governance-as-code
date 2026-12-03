@@ -1,0 +1,81 @@
+# GitHub Advanced Security & Code Security Configurations Policy
+# Managed via GitHub Code Security Configurations REST API (POST/PATCH /enterprises/{enterprise}/code-security/configurations)
+# Terraform manages repository-level baseline flags and enterprise_security_analysis_settings.
+schema_version: "1.0"
+
+licensing:
+  ghas_code_security_licensed: true
+  ghas_secret_protection_licensed: true
+  dependabot_reachability_licensed: true
+  enforce_license_check_before_apply: true
+
+security_configurations:
+  - name: "enterprise-tier1-enforced"
+    scope: "enterprise"
+    description: "Mandatory security baseline for Tier 1 critical repositories"
+    enforcement: "enforced"
+    default_for_new_private_repos: false
+    target_repository_tier: "tier-1-critical"
+    settings:
+      code_security: "enabled"
+      secret_protection: "enabled"
+      dependency_graph: "enabled"
+      dependency_graph_autosubmit_action: "enabled"
+      dependabot_alerts: "enabled"
+      dependabot_reachability: "enabled"
+      dependabot_security_updates: "enabled"
+      code_scanning_default_setup: "enabled"
+      code_scanning_default_setup_options:
+        runner_type: "standard"
+      code_scanning_delegated_alert_dismissal: "enabled"
+      secret_scanning: "enabled"
+      secret_scanning_push_protection: "enabled"
+      secret_scanning_validity_checks: "enabled"
+      secret_scanning_non_provider_patterns: "enabled"
+      secret_scanning_generic_secrets: "enabled"
+      secret_scanning_delegated_bypass: "enabled"
+      secret_scanning_delegated_alert_dismissal: "enabled"
+      private_vulnerability_reporting: "enabled"
+
+  - name: "enterprise-standard-default"
+    scope: "enterprise"
+    description: "Default security configuration applied to Tier 2 standard repositories"
+    enforcement: "enforced"
+    default_for_new_private_repos: true
+    target_repository_tier: "tier-2-standard"
+    settings:
+      code_security: "enabled"
+      secret_protection: "enabled"
+      dependency_graph: "enabled"
+      dependabot_alerts: "enabled"
+      dependabot_security_updates: "enabled"
+      code_scanning_default_setup: "enabled"
+      secret_scanning: "enabled"
+      secret_scanning_push_protection: "enabled"
+      secret_scanning_validity_checks: "enabled"
+      private_vulnerability_reporting: "enabled"
+
+  - name: "enterprise-sandbox-guardrails"
+    scope: "organization"
+    description: "Secret protection and dependency visibility for Tier 3 sandboxes without blocking experiments"
+    enforcement: "unenforced"
+    default_for_new_private_repos: false
+    target_repository_tier: "tier-3-sandbox"
+    settings:
+      code_security: "disabled"
+      secret_protection: "enabled"
+      dependency_graph: "enabled"
+      dependabot_alerts: "enabled"
+      dependabot_security_updates: "disabled"
+      code_scanning_default_setup: "disabled"
+      secret_scanning: "enabled"
+      secret_scanning_push_protection: "enabled"
+      private_vulnerability_reporting: "enabled"
+
+custom_secret_patterns:
+  - name: "Enterprise Internal API Token"
+    pattern: "ENT_[A-Z0-9]{8}_[a-zA-Z0-9]{32}"
+    push_protection_enabled: true
+  - name: "Internal Energy Telemetry Key"
+    pattern: "TELEM-[0-9]{4}-[A-F0-9]{24}"
+    push_protection_enabled: true

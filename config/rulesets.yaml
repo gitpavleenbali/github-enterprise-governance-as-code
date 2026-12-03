@@ -1,0 +1,96 @@
+# Organization & Repository Rulesets Policy
+# Managed via Terraform: github_organization_ruleset & github_repository_ruleset
+schema_version: "1.0"
+
+organization_rulesets:
+  - name: "org-baseline-tier1-main-protection"
+    organization: "enterprise-core"
+    target: "branch"
+    enforcement: "active"
+    repository_property_target:
+      name: "repository_tier"
+      values: ["tier-1-critical"]
+    ref_name_include: ["~DEFAULT_BRANCH", "refs/heads/release/*"]
+    ref_name_exclude: []
+    bypass_actors: []   # Zero routine admin bypass; break-glass handled via audited temporary elevation
+    rules:
+      deletion: true
+      non_fast_forward: true
+      required_linear_history: true
+      required_signatures: true
+      pull_request:
+        required_approving_review_count: 2
+        dismiss_stale_reviews_on_push: true
+        require_code_owner_review: true
+        require_last_push_approval: true
+        required_review_thread_resolution: true
+      required_status_checks:
+        strict_required_status_checks_policy: true
+        checks:
+          - context: "ci / validate-and-test"
+          - context: "security / dependency-review"
+      required_code_scanning:
+        tool: "CodeQL"
+        alerts_threshold: "errors"
+        security_alerts_threshold: "high_or_higher"
+
+  - name: "org-baseline-tier2-main-protection"
+    organization: "enterprise-core"
+    target: "branch"
+    enforcement: "active"
+    repository_property_target:
+      name: "repository_tier"
+      values: ["tier-2-standard"]
+    ref_name_include: ["~DEFAULT_BRANCH"]
+    ref_name_exclude: []
+    bypass_actors: []
+    rules:
+      deletion: true
+      non_fast_forward: true
+      required_linear_history: true
+      required_signatures: false
+      pull_request:
+        required_approving_review_count: 1
+        dismiss_stale_reviews_on_push: true
+        require_code_owner_review: true
+        require_last_push_approval: true
+        required_review_thread_resolution: true
+      required_status_checks:
+        strict_required_status_checks_policy: true
+        checks:
+          - context: "ci / validate-and-test"
+
+  - name: "org-baseline-release-tag-immutability"
+    organization: "enterprise-core"
+    target: "tag"
+    enforcement: "active"
+    repository_property_target:
+      name: "repository_tier"
+      values: ["tier-1-critical", "tier-2-standard"]
+    ref_name_include: ["refs/tags/v*"]
+    ref_name_exclude: []
+    bypass_actors: []
+    rules:
+      deletion: true
+      update: true
+      non_fast_forward: true
+
+  - name: "org-github-private-ai-governance-protection"
+    organization: "enterprise-core"
+    target: "branch"
+    enforcement: "active"
+    repository_name_include: [".github-private"]
+    ref_name_include: ["~DEFAULT_BRANCH"]
+    ref_name_exclude: []
+    bypass_actors: []
+    rules:
+      deletion: true
+      non_fast_forward: true
+      required_linear_history: true
+      required_signatures: true
+      pull_request:
+        required_approving_review_count: 2
+        dismiss_stale_reviews_on_push: true
+        require_code_owner_review: true
+        require_last_push_approval: true
+        required_review_thread_resolution: true

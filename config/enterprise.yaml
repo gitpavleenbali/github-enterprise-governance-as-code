@@ -1,0 +1,90 @@
+# GitHub Enterprise-Level Governance Policy Baseline
+# Aligned with GitHub Well-Architected Framework & Microsoft Zero Trust Architecture
+schema_version: "1.0"
+
+enterprise:
+  slug: "enterprise-platform"
+  display_name: "Enterprise Engineering Platform"
+  deployment_model: "GHEC_EMU"  # GHEC_EMU | GHEC | GHES
+  data_residency:
+    region: "eu"                # eu | us | au | jp (selected at enterprise provisioning; manual action)
+    notes: "Data residency region is immutable after enterprise creation and must be selected during GHEC provisioning."
+
+  governance_stance: "guarded"  # open | guarded | locked-down
+
+  administration:
+    minimum_enterprise_owners: 2
+    maximum_enterprise_owners: 5
+    automation_identities_as_enterprise_owner: false
+    use_custom_enterprise_roles: true
+    custom_roles:
+      - name: "ai-controls-reader"
+        permissions: ["read_enterprise_ai_controls"]
+      - name: "ai-controls-operator"
+        permissions: ["read_enterprise_ai_controls", "write_enterprise_ai_controls"]
+      - name: "billing-and-metrics-analyst"
+        permissions: ["view_enterprise_copilot_metrics", "read_enterprise_billing"]
+
+  network_security:
+    ip_allow_list_enabled: false
+    ip_allow_list_entries:
+      - name: "corporate-egress-eu-1"
+        allow_list_value: "203.0.113.0/24"
+        is_active: true
+      - name: "aks-arc-nat-gateway-westeurope"
+        allow_list_value: "198.51.100.10/32"
+        is_active: true
+    allow_github_actions_ip_allow_list: true
+
+  security_analysis:
+    # Managed via terraform: github_enterprise_security_analysis_settings
+    advanced_security_enabled_for_new_repositories: false  # Set true when GHAS license is active
+    secret_scanning_enabled_for_new_repositories: true
+    secret_scanning_push_protection_enabled_for_new_repositories: true
+    secret_scanning_validity_checks_enabled: true
+    secret_scanning_push_protection_custom_link: "https://internal.docs.example.com/security/secret-push-protection"
+
+  actions:
+    # Managed via terraform: github_enterprise_actions_permissions
+    enabled_organizations: "selected"
+    allowed_actions: "selected"
+    allowed_actions_config:
+      github_owned_allowed: true
+      verified_allowed: false
+      patterns_allowed:
+        - "azure/login@*"
+        - "hashicorp/setup-terraform@*"
+        - "github/codeql-action/*@*"
+        - "actions/checkout@*"
+        - "actions/setup-python@*"
+        - "actions/setup-node@*"
+        - "actions/upload-artifact@*"
+        - "actions/download-artifact@*"
+    default_workflow_permissions: "read"
+    can_approve_pull_request_reviews: false
+    sha_pinning_required: true
+
+  audit_log:
+    streaming_enabled: true
+    stream_type: "Azure Event Hubs"  # Azure Event Hubs | Azure Blob Storage
+    sentinel_integration: true
+    retention_days_in_log_analytics: 365
+    include_git_events: true
+    include_copilot_events: true
+    # Microsoft Agent 365 / Microsoft Purview streams require Entra OAuth UI setup (tracked as manual action)
+    microsoft_purview_stream_required: true
+    microsoft_agent_365_stream_required: false
+
+  manual_actions_required:
+    - id: "ENT-MAN-001"
+      setting: "Enterprise Data Residency Region (EU)"
+      reason: "Configured only at GitHub Enterprise Cloud with data residency creation; no mutation API."
+      owner: "Enterprise Owner"
+    - id: "ENT-MAN-002"
+      setting: "Microsoft Entra ID SAML SSO & SCIM Provisioning (EMU)"
+      reason: "Requires Entra ID Enterprise Application registration and SCIM bearer token binding in GitHub Enterprise UI."
+      owner: "Identity Engineering & Enterprise Owner"
+    - id: "ENT-MAN-003"
+      setting: "Microsoft Purview / Agent 365 Audit Stream Entra OAuth"
+      reason: "GitHub REST API documents that Entra-authorized Purview and Agent 365 streams must be configured in the UI."
+      owner: "Security Engineering & Enterprise Owner"

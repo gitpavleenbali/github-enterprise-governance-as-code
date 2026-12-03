@@ -1,0 +1,55 @@
+# Helm Values for Ephemeral Runner Scale Set — gha-runner-scale-set
+# Chart: oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set
+# Security Highlights:
+#   - GitHub App auth synced from Azure Key Vault via CSI Secrets Store driver (no PATs)
+#   - Kubernetes containerMode (ephemeral pod per job; no privileged Docker-in-Docker)
+#   - Scale-to-zero (minRunners: 0) on tainted dedicated AKS runner node pool
+
+githubConfigUrl: "https://github.com/enterprise-core"
+githubConfigSecret: "arc-github-app-secret"  # Synced from Azure Key Vault (github_app_id, github_app_installation_id, github_app_private_key)
+runnerGroup: "enterprise-arc-ci-runners"
+runnerScaleSetName: "arc-aks-ci-standard"
+
+minRunners: 0
+maxRunners: 30
+
+containerMode:
+  type: "kubernetes"
+  kubernetesModeWorkVolumeClaim:
+    accessModes: ["ReadWriteOnce"]
+    storageClassName: "managed-csi"
+    resources:
+      requests:
+        storage: "10Gi"
+
+template:
+  spec:
+    serviceAccountName: "arc-runner-no-priv-sa"
+    automountServiceAccountToken: false
+    nodeSelector:
+      workload: "github-ci"
+    tolerations:
+      - key: "workload"
+        operator: "Equal"
+        value: "github-ci"
+        effect: "NoSchedule"
+    securityContext:
+      runAsNonRoot: true
+      fsGroup: 1001
+      seccompProfile:
+        type: RuntimeDefault
+    containers:
+      - name: runner
+        image: "acrgharcprodweu.azurecr.io/github-actions-runner:2.323.0-hardened"
+        command: ["/home/runner/run.sh"]
+        resources:
+          requests:
+            cpu: "1000m"
+            memory: "2Gi"
+          limits:
+            cpu: "2000m"
+            memory: "4Gi"
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]

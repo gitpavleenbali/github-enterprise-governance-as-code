@@ -1,0 +1,142 @@
+# Repository Classification and Tiered Governance Baselines
+# Applies proportional governance: strict controls on Tier 1 production without blocking Tier 3 innovation.
+schema_version: "1.0"
+
+tiers:
+  tier-1-critical:
+    description: "Business-critical production services, infrastructure-as-code, identity, and governance repositories"
+    default_branch: "main"
+    visibility: "internal"
+    allow_merge_commit: false
+    allow_squash_merge: true
+    allow_rebase_merge: false
+    delete_branch_on_merge: true
+    allow_auto_merge: false
+    web_commit_signoff_required: true
+    vulnerability_alerts: true
+    dependabot_security_updates: true
+    pull_requests:
+      required: true
+      minimum_approvals: 2
+      require_code_owner_review: true
+      dismiss_stale_reviews: true
+      require_last_push_approval: true
+      require_conversation_resolution: true
+    branches:
+      prevent_force_push: true
+      prevent_deletion: true
+      require_signed_commits: true
+      require_linear_history: true
+    required_files:
+      - "README.md"
+      - "SECURITY.md"
+      - ".github/CODEOWNERS"
+      - ".github/dependabot.yml"
+      - ".github/pull_request_template.md"
+    environments:
+      - name: "staging"
+        prevent_self_review: true
+        wait_timer: 0
+        protected_branches_only: true
+        required_reviewers_teams: ["platform-governance"]
+      - name: "production"
+        prevent_self_review: true
+        wait_timer: 5
+        protected_branches_only: true
+        required_reviewers_teams: ["platform-governance", "security-engineering"]
+    ai_agent_policy: "restricted_draft_pr_with_human_gate"
+
+  tier-2-standard:
+    description: "Standard internal applications, APIs, and team libraries"
+    default_branch: "main"
+    visibility: "internal"
+    allow_merge_commit: false
+    allow_squash_merge: true
+    allow_rebase_merge: false
+    delete_branch_on_merge: true
+    allow_auto_merge: true
+    web_commit_signoff_required: false
+    vulnerability_alerts: true
+    dependabot_security_updates: true
+    pull_requests:
+      required: true
+      minimum_approvals: 1
+      require_code_owner_review: true
+      dismiss_stale_reviews: true
+      require_last_push_approval: true
+      require_conversation_resolution: true
+    branches:
+      prevent_force_push: true
+      prevent_deletion: true
+      require_signed_commits: false
+      require_linear_history: true
+    required_files:
+      - "README.md"
+      - ".github/CODEOWNERS"
+      - ".github/dependabot.yml"
+    environments:
+      - name: "production"
+        prevent_self_review: true
+        wait_timer: 0
+        protected_branches_only: true
+        required_reviewers_teams: ["app-engineering"]
+    ai_agent_policy: "allowed_with_pr_gate"
+
+  tier-3-sandbox:
+    description: "Experimental prototypes, workshops, and non-production sandboxes (no production secrets)"
+    default_branch: "main"
+    visibility: "private"
+    allow_merge_commit: true
+    allow_squash_merge: true
+    allow_rebase_merge: true
+    delete_branch_on_merge: true
+    allow_auto_merge: true
+    web_commit_signoff_required: false
+    vulnerability_alerts: true
+    dependabot_security_updates: false
+    pull_requests:
+      required: false
+      minimum_approvals: 0
+      require_code_owner_review: false
+      dismiss_stale_reviews: false
+      require_last_push_approval: false
+      require_conversation_resolution: false
+    branches:
+      prevent_force_push: true
+      prevent_deletion: true
+      require_signed_commits: false
+      require_linear_history: false
+    required_files:
+      - "README.md"
+    environments: []
+    ai_agent_policy: "allowed_sandbox_only"
+
+  tier-4-archived:
+    description: "Read-only historical repositories preserved for auditability"
+    archived: true
+    vulnerability_alerts: false
+    dependabot_security_updates: false
+    ai_agent_policy: "disabled"
+
+managed_repositories:
+  - name: "platform-payments-service"
+    organization: "enterprise-core"
+    tier: "tier-1-critical"
+    description: "Tier 1 reference workload with OIDC production gate and CODEOWNERS"
+    topics: ["tier-1", "oidc", "governance-managed"]
+    cost_center: "cc-payments"
+    ai_agent_eligible: "true"
+  - name: "platform-shared-libraries"
+    organization: "enterprise-core"
+    tier: "tier-2-standard"
+    description: "Tier 2 standard internal packages"
+    topics: ["tier-2", "shared-libs"]
+    cost_center: "cc-platform-core"
+    ai_agent_eligible: "true"
+  - name: "ai-governance-sandbox"
+    organization: "enterprise-sandbox"
+    tier: "tier-3-sandbox"
+    description: "Tier 3 isolated sandbox for testing Copilot custom agents and skills"
+    topics: ["tier-3", "sandbox", "copilot"]
+    cost_center: "cc-innovation"
+    ai_agent_eligible: "true"

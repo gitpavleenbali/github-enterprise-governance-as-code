@@ -1,0 +1,63 @@
+# Billing, Cost Centers, GitHub AI Credits, and Reporting/Analytics Configuration
+# Reflects June 1, 2026 transition from Premium Request Units (PRUs) to GitHub AI Credits.
+schema_version: "1.0"
+
+ai_credits_model:
+  effective_date: "2026-06-01"
+  unit_price_usd: 0.01
+  included_monthly_credits_per_seat:
+    copilot_business: 1900
+    copilot_enterprise: 3900
+  enterprise_pooling_enabled: true
+  unlimited_included_features:
+    - "IDE code completions"
+    - "Next Edit Suggestions (NES)"
+  metered_features:
+    - "Premium multi-model Copilot Chat & Agent Mode"
+    - "Copilot Cloud Agent sessions"
+    - "Copilot Code Review (AI Credits + Actions minutes)"
+    - "Copilot CLI agentic sessions"
+
+budgets:
+  enterprise_monthly_overage_cap_usd: 5000
+  alert_thresholds_percent: [50, 75, 90, 100]
+  stop_usage_at_limit: true
+  cost_centers:
+    - id: "cc-platform-core"
+      name: "Platform Engineering & Governance"
+      monthly_budget_usd: 1500
+      owner_team: "platform-governance"
+    - id: "cc-payments"
+      name: "Core Application Services"
+      monthly_budget_usd: 2500
+      owner_team: "app-engineering"
+    - id: "cc-innovation"
+      name: "Innovation & Sandbox"
+      monthly_budget_usd: 1000
+      owner_team: "sandbox-builders"
+
+reporting_and_analytics:
+  copilot_metrics_api:
+    rolling_window_days: 28
+    daily_ndjson_retention_days: 365
+    finalization_lag_days: 2
+    export_schedule_cron: "0 6 * * *"
+    export_targets:
+      - "azure_log_analytics_custom_table"
+      - "power_bi_semantic_model_storage"
+  kpis:
+    target_active_seat_utilization_percent: 75
+    inactive_seat_threshold_days: 30
+    target_code_acceptance_rate_percent: 28
+    monthly_cost_variance_alert_percent: 15
+  audit_and_observability:
+    azure_log_analytics_workspace: "law-gh-enterprise-observability-prod"
+    microsoft_sentinel_enabled: true
+    event_hub_namespace: "evhns-gh-audit-stream-prod"
+    alert_rules:
+      - "Enterprise/Org Owner Added"
+      - "Ruleset Modified or Deleted"
+      - "Bypass Actor Invoked"
+      - "Secret Scanning Push Protection Bypassed"
+      - "Copilot Policy or Model Allowlist Changed"
+      - "AI Credit Burn Exceeds 75% Before Day 20"

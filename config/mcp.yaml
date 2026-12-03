@@ -1,0 +1,74 @@
+# Model Context Protocol (MCP) Enterprise Governance Policy
+# Enforced via Enterprise AI Controls (MCP Registry) + .github-private/copilot/managed-settings.json + Corporate Network/MDM
+schema_version: "1.0"
+
+mcp_governance:
+  enterprise_mcp_policy: "enabled_with_allowlist"  # disabled | enabled_with_allowlist | enabled_unrestricted
+  registry:
+    mode: "azure_api_center"  # azure_api_center | self_hosted
+    spec_version: "v0.1"
+    registry_url: "https://mcp-registry.enterprise.internal/v0.1/servers"
+    azure_api_center_resource_name: "apic-gh-mcp-registry-prod"
+    require_private_endpoint: true
+
+  # Synchronized into .github-private/copilot/managed-settings.json (allowedMcpServers / deniedMcpServers)
+  allowed_mcp_servers:
+    - name: "github-enterprise-readonly"
+      transport: "https"
+      url: "https://api.githubcopilot.com/mcp/"
+      auth: "oauth_entra_or_github_app"
+      allowed_tools: ["read_*", "list_*", "search_*", "get_*"]
+      owner: "platform-governance"
+      review_expiry: "2027-06-30"
+    - name: "microsoft-learn-docs"
+      transport: "https"
+      url: "https://learn.microsoft.com/api/mcp"
+      auth: "none_public_docs"
+      allowed_tools: ["microsoft_docs_search", "microsoft_docs_fetch", "microsoft_code_sample_search"]
+      owner: "platform-governance"
+      review_expiry: "2027-12-31"
+    - name: "azure-monitor-readonly"
+      transport: "https"
+      url: "https://mcp-azmon.enterprise.internal/mcp"
+      auth: "entra_workload_identity"
+      allowed_tools: ["query_kql_readonly", "list_alerts"]
+      owner: "platform-automation"
+      review_expiry: "2027-06-30"
+
+  denied_mcp_servers:
+    - name: "unvetted-filesystem-shell-*"
+      reason: "Unrestricted host shell/filesystem execution violates enterprise sandbox policy"
+    - name: "public-paste-exfil-*"
+      reason: "External unencrypted data egress prohibited"
+
+  managed_settings_controls:
+    disable_bypass_permissions_mode: true
+    disable_assisted_permissions_mode: false
+    default_mode: "ask"
+    force_remote_settings_refresh: true
+    features_computer_use: false
+    features_browser_use: false
+    sandbox_enforced: true
+    opentelemetry_export_enabled: true
+
+  # Explicit documentation of enforcement scope across clients (per official GitHub docs)
+  client_enforcement_matrix:
+    copilot_cli:
+      managed_settings_enforced: true
+      mcp_allow_deny_enforced: true
+      sandbox_enforced: true
+    vs_code:
+      managed_settings_enforced: true
+      mcp_allow_deny_enforced: true
+      mdm_recommended_for_machine_wide: true
+    copilot_app:
+      managed_settings_enforced: true
+      mcp_allow_deny_enforced: true
+      computer_use_controllable: true
+    copilot_cloud_agent_sandbox:
+      managed_settings_enforced: true
+      firewall_allowlist_enforced: true
+      note: "permissions.defaultMode and features.computerUse are not applicable to cloud sandbox"
+    jetbrains_ides:
+      managed_settings_enforced: "partial"
+      note: "Verify per-key client support matrix; pair with network proxy and Enterprise MCP registry policy"
